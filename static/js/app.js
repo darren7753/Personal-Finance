@@ -58,7 +58,7 @@ function cycleOfDate(date) {
 function calcAll() {
   let prev = S.basePrevSavings, prevC = null;
   return S.cycles.map(c => {
-    if (untracked(c)) return {c, prev, save: 0, fixedTotal: 0, afterSave: 0, afterFixed: 0, dailyDate: 0, free: 0, moved: 0, transferred: 0, returned: 0, other: 0, toStock: 0, toGold: 0, fromStock: 0, fromGold: 0, total: prev, untracked: true};
+    if (untracked(c)) return {c, prev, save: 0, fixedTotal: 0, afterSave: 0, afterFixed: 0, dailyDate: 0, free: 0, moved: 0, transferred: 0, returned: 0, other: 0, income: 0, toStock: 0, toGold: 0, fromStock: 0, fromGold: 0, total: prev, untracked: true};
     ['daily', 'date', 'free'].forEach(key => { c.env[key].carry = prevC ? Math.max(0, left(prevC.env[key])) : 0; });
     const save = Math.round(c.salary * c.savePct / 100);
     const fixedTotal = c.fixed.reduce((a, x) => a + x.amount, 0);
@@ -67,14 +67,15 @@ function calcAll() {
     const free = afterFixed - dailyDate;
     c.env.free.amount = free;
     const moved = Object.values(c.env).reduce((a, e) => a + e.moved, 0);
-    // a transfer is money leaving cash saving (investments, other spending) unless `back` is set: then it is a sale coming back in
+    // a transfer is money leaving cash saving (investments, other spending) unless `back` is set: then it is a sale coming back in.
+    // type 'income' is other money coming straight into cash saving (interest, a gift, a transfer from someone): stored with back:true, counted in `income`
     const trs = ((S.wealth && S.wealth.transfers) || []).filter(t => cycleOfDate(t.date) === c);
     const sum = f => trs.filter(f).reduce((a, t) => a + t.amount, 0);
     const toStock = sum(t => !t.back && t.type === 'stockbit'), toGold = sum(t => !t.back && t.type === 'gold');
     const fromStock = sum(t => t.back && t.type === 'stockbit'), fromGold = sum(t => t.back && t.type === 'gold');
-    const other = sum(t => !t.back && t.type === 'expense'), transferred = toStock + toGold, returned = fromStock + fromGold;
-    const k = {c, prev, save, fixedTotal, afterSave, afterFixed, dailyDate, free, moved, transferred, returned, other, toStock, toGold, fromStock, fromGold,
-      total: prev + save + moved - transferred - other + returned};
+    const other = sum(t => !t.back && t.type === 'expense'), income = sum(t => t.type === 'income'), transferred = toStock + toGold, returned = fromStock + fromGold;
+    const k = {c, prev, save, fixedTotal, afterSave, afterFixed, dailyDate, free, moved, transferred, returned, other, income, toStock, toGold, fromStock, fromGold,
+      total: prev + save + moved + income - transferred - other + returned};
     prev = k.total; prevC = c;
     return k;
   });
@@ -356,9 +357,9 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   const cash = add({id: 'cash', cx: cashCx, y: Y[1], w: NW, title: `${pc2(c.savePct)} to cash saving`, sub: pct(k.save), amt: k.save, color: BANK.bca, bg: '#e3effa'});
   const rem = add({id: 'rem', cx: remCx, y: Y[1], w: remW, title: 'Remaining', sub: `${pc2(100 - c.savePct)} of salary`, amt: k.afterSave, color: BANK.bca, bg: '#e3effa'});
   // Cash saving is as wide as Stocks and Gold together, so the arrows to them run straight down from it
-  const GAP2 = 12, savW = 2 * NW + GAP2, savH = 70 + 14 * 6 + 16, busY = Y[4] + NH + 56;      // Stocks and Gold sit close together; the lines from the budgets all end at the middle of the node's right edge
+  const GAP2 = 12, savW = 2 * NW + GAP2, savH = 70 + 14 * 7 + 16, busY = Y[4] + NH + 56;      // Stocks and Gold sit close together; the lines from the budgets all end at the middle of the node's right edge
   const sav = add({id: 'sav', cx: X(0) + savW / 2, y: busY - savH / 2, w: savW, h: savH, title: 'Cash saving', color: BANK.jago, bg: BANK.jago, fg: '#1a1a1a', logo: 'jago', amt: k.total,
-    lines: [['Previous savings', rp(k.prev)], [`${pc2(c.savePct)} of ${c.label} salary`, inflow(k.save)], ['Leftovers moved in', inflow(k.moved)],
+    lines: [['Previous savings', rp(k.prev)], [`${pc2(c.savePct)} of ${c.label} salary`, inflow(k.save)], ['Leftovers moved in', inflow(k.moved)], ['Other income', inflow(k.income)],
       ['Moved to investments', outflow(k.transferred)], ['Moved from investments', inflow(k.returned)], ['Other spending', outflow(k.other)]]});
   arrowDown(sal, cash); arrowDown(sal, rem); arrowDown(cash, sav);
 
@@ -740,12 +741,12 @@ function goldPanel() {
 
 function transferList() {
   const list = [...S.wealth.transfers].sort((a, b) => b.date.localeCompare(a.date));
-  return `<h2>Moved to and from cash saving <span class="s">Investments, sales and other spending, also shown on the Spending page</span></h2>
+  return `<h2>Moved to and from cash saving <span class="s">Investments, sales, other income and other spending, also shown on the Spending page</span></h2>
   <div class="card"><table>
     <tr><th>Date</th><th>Account</th><th>Remarks</th><th class="r">Amount</th><th></th></tr>
-    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip ${t.type === 'expense' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
+    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip ${t.type === 'expense' || t.type === 'income' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : t.type === 'income' ? catLabel('Other income') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
       <td class="r"><button class="ib del" data-tip="Delete" aria-label="Delete" onclick="delTransfer('${t.id}')">${icon('trash', 'regular', 18)}</button></td></tr>`).join('')}
-    ${list.length ? '' : '<tr><td colspan="5" class="s" style="text-align:center;padding:22px">Nothing moved yet. Top up your stocks, buy or sell gold, and it will show here.</td></tr>'}
+    ${list.length ? '' : '<tr><td colspan="5" class="s" style="text-align:center;padding:22px">Nothing moved yet. Top up your stocks, buy or sell gold, add other income, and it will show here.</td></tr>'}
   </table></div>`;
 }
 
@@ -756,8 +757,13 @@ async function topUp(ev) {
   S.wealth.transfers.push({id: uid(), date, type: 'stockbit', cat: 'Investment', amount: amt, note});
   S.wealth.stocks.cash += amt; commit();
 }
+function addIncome(ev) {
+  ev.preventDefault(); const f = ev.target, amt = num(f.amt.value); if (!amt) return;
+  S.wealth.transfers.push({id: uid(), date: f.date.value, type: 'income', back: true, cat: 'Other income', amount: amt, note: f.note.value.trim()});
+  commit();
+}
 async function delTransfer(id) {
-  const t = S.wealth.transfers.find(x => x.id === id); if (!t || !(await ask({title: 'Delete this transfer?', text: t.back ? 'The money leaves your cash saving again' + (t.type === 'gold' ? ' and the gold comes back.' : ' and goes back to your trading balance.') : 'The money goes back to your cash saving.', ok: 'Delete', danger: true}))) return;
+  const t = S.wealth.transfers.find(x => x.id === id); if (!t || !(await ask({title: 'Delete this transfer?', text: t.back ? 'The money leaves your cash saving again' + (t.type === 'income' ? '.' : t.type === 'gold' ? ' and the gold comes back.' : ' and goes back to your trading balance.') : 'The money goes back to your cash saving.', ok: 'Delete', danger: true}))) return;
   S.wealth.transfers = S.wealth.transfers.filter(x => x.id !== id);
   if (t.type === 'stockbit') S.wealth.stocks.cash += t.back ? t.amount : -t.amount;
   if (t.type === 'gold' && !t.back) S.wealth.gold.items = S.wealth.gold.items.filter(x => x.id !== t.goldId);
@@ -863,25 +869,35 @@ function savingsPanel(k) {
         <div class="kv"><span>Previous savings</span><span>${rp(k.prev)}</span></div>
         <div class="kv"><span>${pc2(k.c.savePct)} of ${k.c.label} salary</span><span>${inflow(k.save)}</span></div>
         <div class="kv"><span>Leftovers moved in</span><span>${inflow(k.moved)}</span></div>
+        <div class="kv"><span>Other income</span><span>${inflow(k.income)}</span></div>
         <div class="kv"><span>Moved to investments</span><span>${outflow(k.transferred)}</span></div>
         <div class="kv"><span>Moved from investments</span><span>${inflow(k.returned)}</span></div>
         <div class="kv"><span>Other spending</span><span>${outflow(k.other)}</span></div>
         <div class="kv total"><span>Total</span><span>${rp(k.total)}</span></div>
       </div></div>
+    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
     <div class="card"><div class="t" style="font-size:18px;font-weight:900;margin-bottom:8px">Leftovers moved in this cycle</div>
       ${['daily', 'date', 'free'].map(x => { const e = k.c.env[x]; return `<div class="li"><div class="ico t-ink">${icon(e.icon, 'filled', 20)}</div><div class="t">${e.name}</div><div class="a ${e.moved ? 'pos' : ''}">${e.moved ? '+' : ''}${rp(e.moved)}</div></div>`; }).join('')}
       <div class="s" style="margin-top:12px">Move leftovers from the Spending page.</div></div>
+    <div class="card">
+      <div class="t" style="font-size:18px;font-weight:900">Add other income</div>
+      <div class="s act-d">Money that comes straight into your cash saving, such as interest or a transfer from someone. It is not part of your salary.</div>
+      <form class="add stack" onsubmit="addIncome(event)">
+        <input name="date" type="date" value="${today()}" required><input name="amt" class="money" inputmode="numeric" autocomplete="off" placeholder="Amount" required style="text-align:right"><input name="note" placeholder="Remarks"><button>Add income</button>
+      </form>
+    </div>
+    </div>
   </div>
   <h2>History</h2>
   <div class="card"><table>
-    <tr><th>Cycle</th><th class="r">Previous</th><th class="r">Saved from salary</th><th class="r">Leftovers moved in</th><th class="r">Moved to investments</th><th class="r">Moved from investments</th><th class="r">Other spending</th><th class="r">Total</th></tr>
-    ${all.filter(x => !x.untracked).map(x => `<tr class="${x.c.id === S.activeId ? 'cur' : ''}"><td><b>${x.c.label}</b></td><td class="r">${rp(x.prev)}</td><td class="r">${inflow(x.save)} <span class="s">(${pc2(x.c.savePct)})</span></td><td class="r">${inflow(x.moved)}</td><td class="r">${outflow(x.transferred)}</td><td class="r">${inflow(x.returned)}</td><td class="r">${outflow(x.other)}</td><td class="r"><b>${rp(x.total)}</b></td></tr>`).join('')}
+    <tr><th>Cycle</th><th class="r">Previous</th><th class="r">Saved from salary</th><th class="r">Leftovers moved in</th><th class="r">Other income</th><th class="r">Moved to investments</th><th class="r">Moved from investments</th><th class="r">Other spending</th><th class="r">Total</th></tr>
+    ${all.filter(x => !x.untracked).map(x => `<tr class="${x.c.id === S.activeId ? 'cur' : ''}"><td><b>${x.c.label}</b></td><td class="r">${rp(x.prev)}</td><td class="r">${inflow(x.save)} <span class="s">(${pc2(x.c.savePct)})</span></td><td class="r">${inflow(x.moved)}</td><td class="r">${inflow(x.income)}</td><td class="r">${outflow(x.transferred)}</td><td class="r">${inflow(x.returned)}</td><td class="r">${outflow(x.other)}</td><td class="r"><b>${rp(x.total)}</b></td></tr>`).join('')}
   </table></div>`;
 }
 
 // The category list lives in static/categories.json, shared with the Telegram bot so the two can never drift apart. It is filled in at start-up, before the first render.
 let CATS = [], CAT_ICON = {};
-const catLabel = n => `<span class="ic">${icon(CAT_ICON[n] || 'box', 'regular', 16)}</span> ${esc(n)}`;
+const catLabel = n => `<span class="ic">${icon(n === 'Other income' ? 'savings' : CAT_ICON[n] || 'box', 'regular', 16)}</span> ${esc(n)}`;
 // alphabetical, "Other" always last, but the category already chosen stays at the top of the list
 const catOpts = sel => [...CATS].sort((a, b) => (b === sel) - (a === sel) || (a === 'Other') - (b === 'Other') || a.localeCompare(b)).map(n => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n}</option>`).join('');
 const today = () => new Date().toLocaleDateString('sv-SE');
@@ -970,13 +986,13 @@ function cashPanel(k) {
   const c = k.c, all = S.wealth.transfers;
   const rows = all.map((t, i) => ({t, i})).filter(r => cycleOfDate(r.t.date) === c).sort((a, b) => b.t.date.localeCompare(a.t.date) || b.i - a.i);
   const sum = f => rows.filter(r => f(r.t)).reduce((a, r) => a + r.t.amount, 0);
-  const invested = sum(t => !t.back && t.type !== 'expense'), other = sum(t => !t.back && t.type === 'expense'), returned = sum(t => t.back);
-  const catOf = t => t.type === 'expense' ? (t.cat || 'Other') : 'Investment';
+  const invested = sum(t => !t.back && t.type !== 'expense'), other = sum(t => !t.back && t.type === 'expense'), returned = sum(t => t.back && t.type !== 'income'), income = sum(t => t.type === 'income');
+  const catOf = t => t.type === 'expense' ? (t.cat || 'Other') : t.type === 'income' ? 'Other income' : 'Investment';
   const stat = (label, val, cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
   return `<div class="card">
     <div class="grid g4" style="margin-bottom:14px;gap:14px">
       ${mini('jago', logo('jago'), 'Cash saving', rp(k.total))}
-      ${mini('plain', miniTile('savings', 'green'), 'Added this cycle', rp(k.save + k.moved), pc2(k.c.savePct) + ' of salary + leftovers', false, 'pos')}
+      ${mini('plain', miniTile('savings', 'green'), 'Added this cycle', rp(k.save + k.moved + k.income), pc2(k.c.savePct) + ' of salary + leftovers' + (income ? ' + other income' : ''), false, 'pos')}
       ${mini('plain', miniTile('trending', 'navy'), 'Invested this cycle', rp(invested), returned ? `${rp(returned)} moved back from sales` : 'Stocks and gold', false, invested ? 'neg' : '')}
       ${mini('plain', miniTile('receipt', 'red'), 'Other spending', rp(other), '', false, other ? 'neg' : '')}
     </div>
@@ -998,7 +1014,7 @@ function cashPanel(k) {
         <td><input form="cef" name="amt" class="money" inputmode="numeric" autocomplete="off" value="${fm(t.amount)}" required style="text-align:right"></td>
         <td class="r"><button form="cef" class="ib edit" data-tip="Save" aria-label="Save">${icon('save', 'regular', 18)}</button><button type="button" class="ib del" data-tip="Cancel" aria-label="Cancel" onclick="editing=null;render()">${icon('dismiss', 'regular', 18)}</button></td></tr>` : `
       <tr><td>${fmtDate(t.date)}</td><td><span class="cchip">${catLabel(catOf(t))}</span></td>
-        <td>${t.note ? esc(t.note) + ' ' : t.type === 'expense' ? '—' : ''}${t.type === 'stockbit' ? `<span class="s">${t.back ? 'Stock withdrawal' : 'Stock top-up'}</span>` : t.type === 'gold' ? `<span class="s">${t.back ? 'Gold sale' : 'Gold purchase'}</span>` : ''}</td>
+        <td>${t.note ? esc(t.note) + ' ' : t.type === 'expense' ? '—' : ''}${t.type === 'stockbit' ? `<span class="s">${t.back ? 'Stock withdrawal' : 'Stock top-up'}</span>` : t.type === 'gold' ? `<span class="s">${t.back ? 'Gold sale' : 'Gold purchase'}</span>` : t.type === 'income' ? '<span class="s">Other income</span>' : ''}</td>
         <td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
         <td class="r">${t.type === 'gold' || t.back ? '' : `<button class="ib edit" data-tip="Edit" aria-label="Edit" onclick="editing={key:'cash',id:'${t.id}'};render()">${icon('edit', 'regular', 18)}</button>`}<button class="ib del" data-tip="Delete" aria-label="Delete" onclick="delTransfer('${t.id}')">${icon('trash', 'regular', 18)}</button></td></tr>`).join('')}
       ${rows.length ? '' : '<tr><td colspan="5" class="s" style="text-align:center;padding:22px">Nothing has moved in or out of your cash saving in this cycle.</td></tr>'}
