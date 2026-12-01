@@ -937,3 +937,31 @@ form.add input[name=note]{min-width:180px}
 .live.on i::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(10,157,88,.55);animation:livering 1.6s ease-out infinite;will-change:transform,opacity}
 @keyframes livering{0%{transform:scale(1);opacity:.9}70%{transform:scale(2.6);opacity:0}100%{transform:scale(2.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){.live.on i::after{animation:none;opacity:0}}
+
+/* =====================================================================================
+   SMOOTH (1 Dec 2026): the same look with far less work for the browser, on every screen.
+   ===================================================================================== */
+/* The page gradient sits on its own fixed layer that is painted once. With background-attachment:fixed the browser
+   repainted the whole screen on every scroll step. */
+body{background-image:none;background-attachment:scroll}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;transform:translateZ(0);
+  background-image:
+    radial-gradient(900px 600px at 6% -5%,rgba(255,176,32,.60),transparent 62%),
+    radial-gradient(800px 600px at 96% 4%,rgba(0,174,213,.48),transparent 62%),
+    radial-gradient(1000px 700px at 75% 108%,rgba(0,96,175,.38),transparent 62%),
+    radial-gradient(700px 500px at -4% 92%,rgba(255,107,139,.38),transparent 62%)}
+/* No live blur behind cards, boxes and the sidebar: behind them is only the soft page gradient, so blurring it changed nothing
+   you can see, but it was re-done on every animated or scrolled frame. Only things that float over other content keep it
+   (dropdown menus, dialogs, tooltips, the phone bottom bar; touch screens drop those too, see SPEED). */
+*:not(.cs-menu):not(.mdl):not(.mdl-back):not(#tip):not(#chartTip):not(.navs),*::before,*::after{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+/* Diagram arrows: their soft shadow is a second, pale copy of the arrows 3 px lower (drawn by app.js), not a drop-shadow
+   filter on every line, which had to be recalculated on every frame while the arrows draw themselves in. */
+.diagram svg path,.diagram svg polygon{filter:none}
+/* Diagram entrance: the arrows fade in as one layer while the boxes pop in. Drawing each line in (an animated
+   stroke-dashoffset) repainted the whole diagram on every frame and was the slowest part of opening the Dashboard. */
+.enter .diagram svg path:not(.dash){animation:none;stroke-dasharray:none;stroke-dashoffset:0}
+.enter .diagram svg path.dash,.enter .diagram svg polygon{animation:none}
+.enter .diagram svg{animation:svgIn .55s cubic-bezier(.2,.8,.2,1) .3s backwards}
+@keyframes svgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* phones and tablets: most of the diagram is off to the side, so its boxes rise in with the card instead of popping one by one */
+@media(max-width:900px){.enter .dnode{animation:none}}

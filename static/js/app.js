@@ -150,13 +150,33 @@ function render() {
 }
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The charts sit below the diagram. They are drawn once the page has finished animating in (in the browser's idle time), or
+// earlier if they come near the screen first. Drawing them during the entrance made it stutter (on phones most), and drawing
+// them only when scrolled to made the scroll hitch. When they are on screen at that moment their grow-in animation plays.
+let chartIO = null, chartIdle = null;
+function lazyCharts(animate) {
+  if (chartIO) { chartIO.disconnect(); chartIO = null; }
+  clearTimeout(chartIdle);
+  const box = document.querySelector('#view .charts'); if (!box) return;
+  if (!('IntersectionObserver' in window)) { drawCharts(undefined, animate); return; }
+  let done = false;
+  const draw = () => {
+    if (done || !box.isConnected) return; done = true;
+    if (chartIO) { chartIO.disconnect(); chartIO = null; } clearTimeout(chartIdle);
+    const r = box.getBoundingClientRect(), seen = r.top < innerHeight && r.bottom > 0;
+    drawCharts(undefined, animate && seen); applyHide();
+  };
+  chartIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) draw(); }, {rootMargin: '150px 0px'});
+  chartIO.observe(box);
+  chartIdle = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(draw, {timeout: 1500}) : draw()), animate ? 1300 : 0);
+}
 function decorate(entering) {
   enhanceDates();
   enhanceSelects();   // before wrapTables: the custom dropdowns change cell widths, and wrapTables measures whether each table fits
   wrapTables();
   fitDiagram();
   decorateDiagram();
-  if (!keepCharts) drawCharts(undefined, entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
+  if (!keepCharts) lazyCharts(entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
   if (entering && !reduceMotion && !hideNums) document.querySelectorAll('.big-num').forEach(countUp);
   applyHide();
   centerTab();
@@ -434,7 +454,10 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
 
   const Ht = Math.max(wrapBottom, ...nodes.map(n => n.y + (n.h || NH)));
   const frame = `<div class="dwrap" style="left:0;top:${wrapTop}px;width:${savW + 2 * PAD}px;height:${wrapBottom - wrapTop}px;padding-left:${PAD + 16}px"><span>Total wealth</span><b>${rp(k.total + sc.equity + gc.value)}</b><i class="wico" style="right:${PAD + 12}px">${icon('diamond', 'filled', 14)}</i></div>`;
-  return `<div class="diagram" style="width:${Wd}px;height:${Ht}px;margin:0 auto">${frame}<svg width="${Wd}" height="${Ht}">${paths.join('')}</svg>${nodes.map(n => nodeHtml(n, true)).join('')}</div>`;
+  // the arrows' shadow: the same arrows in a pale colour, a little wider and 3 px lower (much cheaper than a drop-shadow filter on each line)
+  const lines = paths.join(''), SH = 'rgba(30,40,100,.13)';
+  const shadow = lines.replace(/<path [^>]*class="dash"[^>]*\/>/g, '').split(`stroke="${ARROW}"`).join(`stroke="${SH}"`).split(`fill="${ARROW}"`).join(`fill="${SH}"`).split('stroke-width="3.5"').join('stroke-width="5"');
+  return `<div class="diagram" style="width:${Wd}px;height:${Ht}px;margin:0 auto">${frame}<svg width="${Wd}" height="${Ht}"><g class="ashadow" transform="translate(0 3)">${shadow}</g>${lines}</svg>${nodes.map(n => nodeHtml(n, true)).join('')}</div>`;
 }
 
 function noTracking(c) {
