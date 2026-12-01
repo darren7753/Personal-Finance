@@ -965,3 +965,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;tr
 @keyframes svgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* phones and tablets: most of the diagram is off to the side, so its boxes rise in with the card instead of popping one by one */
 @media(max-width:900px){.enter .dnode{animation:none}}
+
+/* donut card: the "Top 5 / Top 10 / All categories" dropdown at the right of its title (the "Showing <date>" note sits next to the title) */
+.donuttop{margin-left:auto;width:160px;flex:none}
+.donuttop .cs-btn{height:36px;font-size:13px;border-radius:12px}
+@media(max-width:420px){.donuttop{width:140px}}
