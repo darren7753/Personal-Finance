@@ -6,7 +6,21 @@
 // Needs html-to-image (static/vendor) and the globals of app.js (calcAll, diagram, K, S, hideNums, maskIn, icon, notify), which are only used when a function runs.
 
 let snapCardW = 0;   // width of the diagram card as drawn on screen; fitDiagram() in app.js updates it whenever the Dashboard is shown
-let snapSig = null, snapBusy = false, snapTimer = null;
+let snapSig = null, snapBusy = false, snapTimer = null, fontCSS = null;
+// Drawing the picture is heavy (about a second of frozen page on a phone), so it is only drawn when the numbers really changed:
+// the signature is worked out from the diagram's text alone, without drawing anything. It no longer includes the window width,
+// so a phone and a laptop no longer replace each other's picture on every visit.
+const snapTextSig = k => snapHash(diagram(k, 1400).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
+const touchScreen = () => matchMedia('(hover:none)').matches || innerWidth <= 900;
+// Google sends Nunito as 5 language sets x 4 weights (930 KB once packed into the picture), but it is one variable font file per set
+// and the diagram only uses the Latin set: keep that one rule, for every weight at once (66 KB). Anything unexpected: keep the Latin rules as they are.
+function slimFonts(css) {
+  const latin = (css.match(/@font-face\s*{[^}]*}/g) || []).filter(b => /unicode-range:[^;]*U\+0+-0*FF\b/i.test(b));
+  if (!latin.length) return css;
+  const files = new Set(latin.map(b => (b.match(/url\(([^)]{0,80})/) || [])[1]));
+  return files.size === 1 ? latin[0].replace(/font-weight:\s*[^;]+;/, 'font-weight: 500 900;') : latin.join('\n');
+}
+const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCallback(() => r(), {timeout: 4000}) : setTimeout(r, 200)));
 
 const latestK = () => calcAll().reduce((a, b) => (b.c.payday > a.c.payday ? b : a));
 const snapHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
@@ -37,9 +51,11 @@ async function diagramPng(k, {hide = false} = {}) {
     const sig = snapHash(node.textContent + '|' + Math.round(card.offsetWidth));   // text and width: a different window width gives a differently shaped picture
     // one try per quality: a very large PNG could be refused by the server (4 MB limit), so fall back to a smaller picture
     let blob = null;
-    for (const ratio of [2, 1.5, 1]) {
-      if (isSafari()) await htmlToImage.toBlob(node, {pixelRatio: ratio});   // Safari draws images only on the second try
-      blob = await htmlToImage.toBlob(node, {pixelRatio: ratio});
+    if (!fontCSS) fontCSS = slimFonts(await htmlToImage.getFontEmbedCSS(node));   // the fonts are downloaded and packed in once, not for every picture
+    for (const ratio of (touchScreen() && !hide ? [1.5, 1] : [2, 1.5, 1])) {   // phones draw the bot's picture a little smaller: far less work
+      const opt = {pixelRatio: ratio, fontEmbedCSS: fontCSS};
+      if (isSafari()) await htmlToImage.toBlob(node, opt);   // Safari draws images only on the second try
+      blob = await htmlToImage.toBlob(node, opt);
       if (blob && blob.size < 3.5e6) break;
     }
     if (!blob) throw new Error('no picture');
@@ -72,18 +88,33 @@ async function copyDiagramImage(btn) {
 // ---------- snapshot for the Telegram bot ----------
 function snapSchedule(delay = 6000) {
   if (typeof GUEST !== 'undefined' && GUEST) return;   // the demo never uploads anything
-  clearTimeout(snapTimer); snapTimer = setTimeout(snapUpload, delay);
+  clearTimeout(snapTimer); snapTimer = setTimeout(() => snapUpload(), delay);
 }
-async function snapUpload() {
+// Drawing takes about a second of a laptop's time and several seconds of a phone's, during which the page cannot scroll or react.
+// So on phones and tablets the drawing waits until the visitor is not using the page: when they leave it (another app, the
+// lock screen) or after QUIET ms without a touch. Laptops draw when the browser is idle. The check whether a new picture is
+// needed at all is cheap and runs straight away.
+const QUIET = 45000;
+let snapPending = false, lastInput = Date.now(), quietTimer = null;
+['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'].forEach(ev => addEventListener(ev, () => { lastInput = Date.now(); }, {passive: true, capture: true}));
+function armQuiet() {
+  clearTimeout(quietTimer);
+  quietTimer = setTimeout(() => { if (!snapPending) return; if (Date.now() - lastInput >= QUIET) snapUpload(true); else armQuiet(); }, Math.max(1000, QUIET - (Date.now() - lastInput)));
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && snapPending) snapUpload(true); });
+async function snapUpload(now) {
   if (snapBusy) return;
   snapBusy = true;
   try {
-    const k = latestK(); if (!k || untracked(k.c)) return;   // a cycle that is not tracked has no diagram
+    const k = latestK(); if (!k || untracked(k.c)) { snapPending = false; return; }   // a cycle that is not tracked has no diagram
     if (snapSig === null) { const m = await fetch('/api/snapshot/meta'); snapSig = m.ok ? ((await m.json()).sig || '') : ''; }
-    const {blob, sig} = await diagramPng(k);
-    if (sig === snapSig) return;   // nothing changed since the picture on the server
-    const r = await fetch(`/api/snapshot?rev=${S._rev || 0}&sig=${sig}&label=${encodeURIComponent(k.c.label)}`, {method: 'PUT', headers: {'Content-Type': 'image/png'}, body: blob});
-    if (r.ok || r.status === 409) snapSig = sig;   // 409: the server already has a newer one from another tab or device
+    const sig = snapTextSig(k);
+    if (sig === snapSig) { snapPending = false; return; }   // nothing changed since the picture on the server: nothing is drawn at all
+    if (touchScreen() && !now && document.visibilityState === 'visible') { snapPending = true; armQuiet(); return; }   // phones: later, see above
+    if (!touchScreen()) await idle();
+    const {blob} = await diagramPng(k);
+    const r = await fetch(`/api/snapshot?rev=${S._rev || 0}&sig=${sig}&label=${encodeURIComponent(k.c.label)}`, {method: 'PUT', headers: {'Content-Type': 'image/png'}, body: blob, keepalive: blob.size < 6e4});
+    if (r.ok || r.status === 409) { snapSig = sig; snapPending = false; }   // 409: the server already has a newer one from another tab or device
   } catch (e) { /* the picture is a bonus; never bother the user */ }
   finally { snapBusy = false; }
 }
