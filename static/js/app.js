@@ -125,7 +125,7 @@ const commit = () => { sel.clear(); persist(); render(); };
 
 // ---------- render ----------
 const TITLES = {dash: 'Dashboard', wealth: 'Wealth', spend: 'Spending', cycles: 'Pay cycles'};
-let lastView = '', lastTab = '', justOpened = null;
+let lastView = '', lastTab = '', justOpened = null, keepCharts = false, lastChartSig = '';
 function render() {
   const k = K(), c = k.c;
   $('#cycleSel').innerHTML = S.cycles.map(x => `<option value="${x.id}" ${x.id === S.activeId ? 'selected' : ''}>${x.label}</option>`).join('');
@@ -137,7 +137,12 @@ function render() {
   const vk = tab + '|' + S.activeId, entering = vk !== lastView, tk = tab === 'spend' ? spendTab : tab === 'wealth' ? wealthTab : '', swapping = !entering && tk !== lastTab;
   lastView = vk; lastTab = tk;
   const v = $('#view'); v.className = entering ? 'enter' : '';
+  // the Dashboard charts are the slowest part of a redraw: when their numbers are the same as last time, the drawn charts are kept
+  const oldCharts = !entering && tab === 'dash' ? v.querySelector('.charts') : null, sig = tab === 'dash' && typeof chartSig === 'function' ? chartSig() : '';
   v.innerHTML = untracked(c) && (tab === 'wealth' || tab === 'spend') ? noTracking(c) : {dash, wealth, spend, cycles}[tab](k);
+  keepCharts = false;
+  if (oldCharts && sig && sig === lastChartSig) { const n = v.querySelector('.charts'); if (n) { n.replaceWith(oldCharts); keepCharts = true; } }
+  lastChartSig = sig;
   const top = document.querySelector('.top'); top.classList.remove('enter-top'); if (entering) { void top.offsetWidth; top.classList.add('enter-top'); }
   if (swapping) { const p = v.querySelector('.tabs + *'); if (p) p.classList.add('swap'); }
   decorate(entering);
@@ -151,7 +156,7 @@ function decorate(entering) {
   wrapTables();
   fitDiagram();
   decorateDiagram();
-  drawCharts(undefined, entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
+  if (!keepCharts) drawCharts(undefined, entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
   if (entering && !reduceMotion && !hideNums) document.querySelectorAll('.big-num').forEach(countUp);
   applyHide();
   centerTab();
@@ -161,6 +166,7 @@ function decorate(entering) {
 // Every table goes inside a scroll box (a wide table scrolls inside its card instead of widening the page). The header row is
 // marked and each cell gets its column name, so on phones the CSS can turn rows into stacked cards ("Date", "Amount", ...).
 function wrapTables() {
+  const later = [];   // writes first (wrap, labels, phone cards), then all the measuring in one go: one layout instead of one per table
   document.querySelectorAll('#view table').forEach(t => {
     if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll'; t.parentNode.insertBefore(w, t); w.appendChild(t); }
     const rows = [...t.rows], head = rows.find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH'));   // the day tables have no header row
@@ -168,11 +174,22 @@ function wrapTables() {
     t.style.setProperty('--cols', cols);
     const box = t.parentElement;
     box.classList.toggle('cards', innerWidth <= 700);                                   // phones: every table becomes stacked cards
-    if (!box.classList.contains('cards') && box.scrollWidth > box.clientWidth + 1) box.classList.add('cards');   // any other screen: only a table that does not fit its card
-    if (!head) return;
-    head.classList.add('hr');
-    rows.forEach(r => { if (r === head) return; let col = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && labels[col]) c.dataset.label = labels[col]; col += c.colSpan; }); });
+    t.classList.toggle('empty', !!head && rows.every(r => r === head || (r.cells.length === 1 && r.cells[0].colSpan > 1)));   // nothing in it: no column headings
+    if (head) { head.classList.add('hr'); rows.forEach(r => { if (r === head) return; let col = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && labels[col]) c.dataset.label = labels[col]; col += c.colSpan; }); }); }
+    if (!box.classList.contains('cards')) later.push([t, box]);
   });
+  const toCards = later.filter(([t, box]) => box.scrollWidth > box.clientWidth + 1   // a table that does not fit its card
+    || [...t.querySelectorAll('tr.newrow,tr.editing')].some(r => [...r.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not(.cs-native),.cs')].some(fieldCut)));   // or a squeezed add / edit row
+  toCards.forEach(([, box]) => box.classList.add('cards'));
+}
+// true when a field is too narrow for what it shows: a dropdown whose label is cut, or an input whose value or placeholder does not fit
+const measureCtx = document.createElement('canvas').getContext('2d');
+function fieldCut(e) {
+  if (!e.offsetWidth) return false;
+  if (e.classList.contains('cs')) { const l = e.querySelector('.cs-label'); return !!l && l.scrollWidth > l.clientWidth + 1; }
+  const txt = e.value || e.placeholder; if (!txt) return false;
+  const cs = getComputedStyle(e); measureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return measureCtx.measureText(txt).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) > e.clientWidth + 1;
 }
 // the tab strip scrolls sideways on phones; keep the selected tab in view
 function centerTab() {
@@ -321,11 +338,24 @@ function decorateDiagram() {
   document.querySelectorAll('.diagram svg path:not(.dash)').forEach(p => p.setAttribute('pathLength', '1'));   // dashed arrows are not drawn in, they fade in
   document.querySelectorAll('.dnode').forEach((n, i) => { const t = parseFloat(n.style.top); n.style.setProperty('--d', (isNaN(t) ? 0.1 + i * 0.05 : 0.12 + t / 1000).toFixed(2) + 's'); });
 }
+let diagCentred = {view: '', x: 0};
 function fitDiagram() {
   const card = document.querySelector('.funnelcard'); if (!card || tab !== 'dash') return;
   const cs = getComputedStyle(card), avail = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (avail <= 0) return;
   diagAvail = avail; snapCardW = card.getBoundingClientRect().width;   // the picture (snapshot.js) uses the same card width
   if (nwFor(avail) !== lastNW) { card.innerHTML = diagram(K()); decorateDiagram(); }
+  const scrolls = card.scrollWidth > card.clientWidth + 40; card.parentElement.classList.toggle('scrolls', scrolls);   // a few pixels too wide (just under ~1,520 px windows) is not worth a hint
+  // phones and tablets: the Dashboard (or another cycle) opens with the Salary node in the middle; a redraw of the same view
+  // (an edit, a turned phone) keeps where the visitor had scrolled to
+  if (scrolls) {
+    if (diagCentred.view === lastView) card.scrollLeft = diagCentred.x;
+    else {
+      const sal = [...card.querySelectorAll('.dnode')].find(n => n.querySelector('.dt') && n.querySelector('.dt').textContent === 'Salary');
+      if (sal) card.scrollLeft = sal.offsetLeft + sal.offsetWidth / 2 - card.clientWidth / 2;
+      diagCentred = {view: lastView, x: card.scrollLeft};
+    }
+    card.onscroll = () => { diagCentred = {view: lastView, x: card.scrollLeft}; };
+  }
 }
 const ARROW = '#7d87a8';   // one neutral colour for every connector arrow
 const RING = {'#ffe9ee': 'red', '#e8f7ec': 'green', '#e3effa': 'blue'};
@@ -440,7 +470,7 @@ function dash(k) {
     <div class="pocket total"><div class="row">${tile('diamond', 'navy')}<div><div class="name">Total wealth</div></div></div><div class="big-num">${rp(wealthTotal)}</div></div>
   </div>
   <h2>Where your salary goes <span class="s">Log real expenses on the Spending page</span></h2>
-  <div class="fcwrap"><div class="card funnelcard">${diagram(k)}</div><button type="button" class="ib snapb" data-tip="Copy as image" aria-label="Copy as image" onclick="copyDiagramImage(this)">${icon('copy', 'regular', 24)}</button></div>
+  <div class="fcwrap"><div class="card funnelcard">${diagram(k)}</div><button type="button" class="ib snapb" data-tip="Copy as image" aria-label="Copy as image" onclick="copyDiagramImage(this)">${icon('copy', 'regular', 24)}</button><div class="s swipehint">${icon('chevleft', 'regular', 14)} Swipe sideways to see the whole diagram ${icon('chevright', 'regular', 14)}</div></div>
   ${chartSection()}`;
 }
 
@@ -507,7 +537,7 @@ async function loadQuotes(force, only) {   // only: a short list of symbols to r
       if (o && n.price != null && o.price != null && n.price !== o.price) {
         flash[s] = n.price > o.price ? 'up' : 'down'; changed = true; setTimeout(() => { delete flash[s]; }, 1600);
       }
-      if (!o || o.stale !== n.stale || (GOLD_SYMS.includes(s) && n.ts !== o.ts)) changed = true;   // a new Treasury price time also redraws
+      if (!o || o.stale !== n.stale) changed = true;   // (a newer Treasury price time with the same price only updates the time text, see goldTimes)
     });
     quotes = only ? {...quotes, ...fresh} : fresh;
     if (!only) quotesAt = Date.now();
@@ -517,7 +547,7 @@ async function loadQuotes(force, only) {   // only: a short list of symbols to r
     // prices are NOT saved: they are re-fetched on every load, and saving them made two open devices fight over the data (409 "changed elsewhere")
     const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
     if (tab === 'wealth' && !typing && (changed || !before || !Object.keys(before).length)) render();
-    else { const el = document.getElementById('quoteTime'); if (el && (!only || wealthTab === 'gold')) el.textContent = new Date().toLocaleTimeString('en-GB'); }
+    else { const el = document.getElementById('quoteTime'); if (el && (!only || wealthTab === 'gold')) el.textContent = new Date().toLocaleTimeString('en-GB'); goldTimes(); }
   } catch (e) { /* offline: keep last known values */ }
 }
 // Gold is not tied to the stock market hours, so it is checked every 15 seconds at any hour. That check only has a price every 5 minutes,
@@ -553,9 +583,13 @@ function onGoldFeed(d) {
   if (typeof S === 'undefined' || !S || !S.wealth) return;   // the page data is not loaded yet
   const lp = livePrice(); if (lp && lp !== S.wealth.gold.lastAuto) S.wealth.gold.lastAuto = lp;
   const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
-  if (tab === 'wealth' && !typing) render();
-  else { const el = document.getElementById('quoteTime'); if (el && wealthTab === 'gold') el.textContent = new Date().toLocaleTimeString('en-GB'); }
+  const moved = os.price !== sell || ob.price !== buy || os.stale;   // most minutes the price is the same as the minute before
+  if (tab === 'wealth' && !typing && moved) render();
+  else { const el = document.getElementById('quoteTime'); if (el && wealthTab === 'gold') el.textContent = new Date().toLocaleTimeString('en-GB'); goldTimes(); }
 }
+// the "price from 22:58" time in the Gold header, updated in place when only the time is new
+const goldFromText = () => quotes['TREASURY_SELL'] && quotes['TREASURY_SELL'].ts ? new Date(quotes['TREASURY_SELL'].ts * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'}) : '';
+function goldTimes() { const el = document.getElementById('goldFrom'); if (el) el.textContent = goldFromText(); }
 // poll often while the market is open, slowly when it is closed, and not at all while the tab is hidden
 function schedulePoll() {
   setTimeout(async () => { if (!document.hidden) await loadQuotes(); schedulePoll(); }, marketOpen() ? 15000 : 120000);
@@ -704,9 +738,9 @@ function goldPanel() {
   </div>
   <div class="card">
     <div class="row" style="margin-bottom:10px"><div class="t" style="font-size:18px">Gold purchases</div>
-      <div class="s" style="margin-left:auto;display:flex;align-items:center;gap:10px"><span class="live on"><i></i>Live</span>${GUEST ? 'Simulated prices' : GOLD_INFO[goldSource()].src + (goldSource() === 'treasury' ? ', price from ' + new Date(quotes['TREASURY_SELL'].ts * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'}) : '')} · updated <span id="quoteTime">${(goldAt || quotesAt) ? new Date(goldAt || quotesAt).toLocaleTimeString('en-GB') : ''}</span><button class="ib edit sm" data-tip="Refresh prices" aria-label="Refresh prices" onclick="loadQuotes(true).then(render)">${icon('refresh', 'regular', 16)}</button></div></div>
+      <div class="s" style="margin-left:auto;display:flex;align-items:center;gap:10px"><span class="live on"><i></i>Live</span>${GUEST ? 'Simulated prices' : GOLD_INFO[goldSource()].src + (goldSource() === 'treasury' ? `, price from <span id="goldFrom">${goldFromText()}</span>` : '')} <span class="nwpair">· updated <span id="quoteTime">${(goldAt || quotesAt) ? new Date(goldAt || quotesAt).toLocaleTimeString('en-GB') : ''}</span></span><button class="ib edit sm" data-tip="Refresh prices" aria-label="Refresh prices" onclick="loadQuotes(true).then(render)">${icon('refresh', 'regular', 16)}</button></div></div>
     <div class="row" style="margin-bottom:10px;gap:12px"><div class="s">Each new purchase is taken from your cash saving.</div>
-      <div class="row" style="margin-left:auto;gap:12px">${goldBuyPrice() ? `<span class="s">Buy price per gram</span><b class="price-amt">${rp(goldBuyPrice())}</b>` : ''}<span class="s">Sell price per gram</span><b class="price-amt">${gc.price ? rp(gc.price) : 'Loading…'}</b></div></div>
+      <div class="row" style="margin-left:auto;gap:12px">${goldBuyPrice() ? `<span class="nwpair"><span class="s">Buy price per gram</span><b class="price-amt">${rp(goldBuyPrice())}</b></span>` : ''}<span class="nwpair"><span class="s">Sell price per gram</span><b class="price-amt">${gc.price ? rp(gc.price) : 'Loading…'}</b></span></div></div>
     <form id="gadd" onsubmit="addGold(event)"></form>
     <table class="crud">
       <tr><th style="width:150px">Date</th><th class="r" style="width:120px">Grams</th><th class="r">Paid</th><th class="r">Price per gram</th><th class="r">Value now</th><th class="r">P&L</th><th>Remarks</th><th style="width:130px"></th></tr>
@@ -889,7 +923,7 @@ function savingsPanel(k) {
     </div>
   </div>
   <h2>History</h2>
-  <div class="card"><table>
+  <div class="card"><table class="kvt hist">
     <tr><th>Cycle</th><th class="r">Previous</th><th class="r">Saved from salary</th><th class="r">Leftovers moved in</th><th class="r">Other income</th><th class="r">Moved to investments</th><th class="r">Moved from investments</th><th class="r">Other spending</th><th class="r">Total</th></tr>
     ${all.filter(x => !x.untracked).map(x => `<tr class="${x.c.id === S.activeId ? 'cur' : ''}"><td><b>${x.c.label}</b></td><td class="r">${rp(x.prev)}</td><td class="r">${inflow(x.save)} <span class="s">(${pc2(x.c.savePct)})</span></td><td class="r">${inflow(x.moved)}</td><td class="r">${inflow(x.income)}</td><td class="r">${outflow(x.transferred)}</td><td class="r">${inflow(x.returned)}</td><td class="r">${outflow(x.other)}</td><td class="r"><b>${rp(x.total)}</b></td></tr>`).join('')}
   </table></div>`;
@@ -1046,14 +1080,26 @@ const selCount = scope => [...sel].filter(k => k.startsWith(scope + ':')).length
 function selBar(scope, total) {
   if (!total) return '';
   const n = selCount(scope);
-  return `<div class="selbar"><label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" class="chk" ${n === total ? 'checked' : ''} onchange="toggleAll('${scope}',this.checked)"> Select all</label>
-    <span class="s">${n} selected</span><button class="danger" ${n ? '' : 'disabled'} onclick="delSelected('${scope}')">${icon('trash', 'regular', 18)}<span>Delete selected${n ? ` (${n})` : ''}</span></button>${n ? `<button class="ib edit" data-tip="Clear selection" aria-label="Clear selection" onclick="sel.clear();render()">${icon('eraser', 'regular', 18)}</button>` : ''}</div>`;
+  return `<div class="selbar" data-scope="${scope}"><label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" class="chk" ${n === total ? 'checked' : ''} onchange="toggleAll('${scope}',this.checked)"> Select all</label>
+    <span class="s">${n} selected</span><button class="danger" ${n ? '' : 'disabled'} onclick="delSelected('${scope}')">${icon('trash', 'regular', 18)}<span>Delete selected${n ? ` (${n})` : ''}</span></button>${n ? `<button class="ib edit" data-tip="Clear selection" aria-label="Clear selection" onclick="clearSel('${scope}')">${icon('eraser', 'regular', 18)}</button>` : ''}</div>`;
 }
+// Ticking boxes only changes the boxes and the "n selected" bar, so those are updated in place instead of redrawing the whole page
+function syncSel(scope) {
+  document.querySelectorAll(`input.chk[onchange^="toggleSel('${scope}',"]`).forEach(cb => { const i = Number((cb.getAttribute('onchange').match(/,(\d+)\)/) || [])[1]); cb.checked = sel.has(scope + ':' + i); });
+  if (scope === 'daily') document.querySelectorAll('.day[data-day]').forEach(el => { const cb = el.querySelector('.dayhead input.chk'), d = el.dataset.day;
+    if (cb) cb.checked = E('daily').spends.every((x, i) => x.date !== d || sel.has('daily:' + i)); });
+  const bar = document.querySelector(`.selbar[data-scope="${scope}"]`);
+  if (!bar) { render(); return; }
+  const t = document.createElement('template'); t.innerHTML = selBar(scope, listOf(scope).length).trim();
+  if (t.content.firstElementChild) bar.replaceWith(t.content.firstElementChild); else bar.remove();
+  applyHide();
+}
+function clearSel(scope) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); syncSel(scope); }
 const listOf = scope => scope === 'fixed' ? cur().fixed : E(scope).spends;
-function toggleSel(scope, i) { const k = scope + ':' + i; sel.has(k) ? sel.delete(k) : sel.add(k); render(); }
-function toggleAll(scope, on) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); if (on) listOf(scope).forEach((_, i) => sel.add(scope + ':' + i)); render(); }
+function toggleSel(scope, i) { const k = scope + ':' + i; sel.has(k) ? sel.delete(k) : sel.add(k); syncSel(scope); }
+function toggleAll(scope, on) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); if (on) listOf(scope).forEach((_, i) => sel.add(scope + ':' + i)); syncSel(scope); }
 function toggleDaySel(d) { const idx = E('daily').spends.map((x, i) => x.date === d ? i : -1).filter(i => i >= 0), all = idx.every(i => sel.has('daily:' + i));
-  idx.forEach(i => all ? sel.delete('daily:' + i) : sel.add('daily:' + i)); render(); }
+  idx.forEach(i => all ? sel.delete('daily:' + i) : sel.add('daily:' + i)); syncSel('daily'); }
 async function delSelected(scope) {
   const idx = [...sel].filter(k => k.startsWith(scope + ':')).map(k => Number(k.split(':')[1])).sort((a, b) => b - a);
   if (!idx.length || !(await ask({title: `Delete ${idx.length} ${idx.length === 1 ? 'item' : 'items'}?`, text: 'This cannot be undone.', ok: 'Delete', danger: true}))) return;
@@ -1079,9 +1125,11 @@ function dayList(e) {
   e.spends.forEach((x, i) => (by[x.date] = by[x.date] || []).push({x, i}));
   const days = Object.keys(by).sort().reverse();
   if (!days.length) return '<div class="s" style="text-align:center;padding:24px">No expenses yet. Add your first meal above. Entries are grouped by day automatically.</div>';
-  return `<div class="daylist">${selBar('daily', e.spends.length)}<div class="s" style="margin:6px 0 10px">Grouped by day. Yellow starts at ${WARN_AT * 100}% of the ${rp(cap)} cap, and red only when a day goes over it.</div>` + days.map(d => {
-    const list = by[d], tot = list.reduce((a, r) => a + r.x.amt, 0), lvl = tot > cap ? 'bad' : tot >= cap * WARN_AT ? 'warn' : 'good', open = openDays.has(d), pc = Math.min(100, tot / cap * 100);
-    return `<div class="day ${lvl}">
+  return `<div class="daylist">${selBar('daily', e.spends.length)}<div class="s" style="margin:6px 0 10px">Grouped by day. Yellow starts at ${WARN_AT * 100}% of the ${rp(cap)} cap, and red only when a day goes over it.</div>` + days.map(d => dayBlock(d, by[d], cap)).join('') + '</div>';
+}
+function dayBlock(d, list, cap) {
+    const tot = list.reduce((a, r) => a + r.x.amt, 0), lvl = tot > cap ? 'bad' : tot >= cap * WARN_AT ? 'warn' : 'good', open = openDays.has(d), pc = Math.min(100, tot / cap * 100);
+    return `<div class="day ${lvl}" data-day="${d}">
       <div class="dayhead" onclick="toggleDay('${d}')">
         <span class="chev">${icon(open ? 'chevdown' : 'chevright', 'regular', 16)}</span>
         <input type="checkbox" class="chk" onclick="event.stopPropagation()" onchange="toggleDaySel('${d}')" ${list.every(r => sel.has('daily:' + r.i)) ? 'checked' : ''}>
@@ -1099,9 +1147,16 @@ function dayList(e) {
           <td class="r" style="width:140px"><button class="ib edit" data-tip="Edit" aria-label="Edit" onclick="editing={key:'daily',i:${i}};render()">${icon('edit', 'regular', 18)}</button><button class="ib del" data-tip="Delete" aria-label="Delete" onclick="delSpend('daily',${i})">${icon('trash', 'regular', 18)}</button></td></tr>`).join('')}</table>
         <button class="link" style="margin:8px 0 4px" onclick="addToDay('${d}')">+ Add another entry to this day</button></div>` : ''}
     </div>`;
-  }).join('') + '</div>';
 }
-function toggleDay(d) { const opening = !openDays.has(d); opening ? openDays.add(d) : openDays.delete(d); justOpened = opening ? d : null; render(); justOpened = null; }
+function toggleDay(d) {
+  const opening = !openDays.has(d); opening ? openDays.add(d) : openDays.delete(d); justOpened = opening ? d : null;
+  const el = document.querySelector(`.day[data-day="${d}"]`), e = E('daily'), list = e.spends.map((x, i) => ({x, i})).filter(r => r.x.date === d);
+  if (el && list.length) {   // redraw only this day, then give its new rows the same finishing touches a full redraw would
+    const t = document.createElement('template'); t.innerHTML = dayBlock(d, list, e.cap || 60000).trim(); el.replaceWith(t.content.firstElementChild);
+    enhanceDates(); enhanceSelects(); wrapTables(); applyHide();
+  } else render();
+  justOpened = null;
+}
 function addToDay(d) { addDate = d; render(); const el = document.querySelector('[form=addf][name=amt]'); el.focus(); el.scrollIntoView({block: 'center', behavior: 'smooth'}); }
 function setCap(v) { E('daily').cap = num(v) || 60000; commit(); }
 function setSpendTab(k) { spendTab = k; editing = null; sel.clear(); render(); }
@@ -1178,7 +1233,7 @@ function cycles(k) {
     </div>`}
   </div>
   <h2>All cycles</h2>
-  <div class="card"><table>
+  <div class="card"><table class="kvt">
     <tr><th>Cycle</th><th>Payday</th><th class="r">Salary</th><th class="r">Fixed</th><th class="r">Daily</th><th class="r">Date</th><th class="r">Free to use</th><th class="r">Cash saving after</th><th></th></tr>
     ${all.map(x => x.untracked ? `<tr class="${x.c.id === S.activeId ? 'cur' : ''}"><td><b>${x.c.label}</b></td><td>${fmtDate(x.c.payday)}</td><td class="r">${rp(x.c.salary)}</td><td colspan="5" class="s">No tracking yet</td>
       <td class="r"><button class="ib edit" data-tip="Open" aria-label="Open" onclick="selectCycle('${x.c.id}')">${icon('open', 'regular', 18)}</button></td></tr>` : `<tr class="${x.c.id === S.activeId ? 'cur' : ''}"><td><b>${x.c.label}</b></td><td>${fmtDate(x.c.payday)}</td><td class="r">${rp(x.c.salary)}</td><td class="r">${rp(x.fixedTotal)}</td><td class="r">${rp(x.c.env.daily.amount)}</td><td class="r">${rp(x.c.env.date.amount)}</td><td class="r">${rp(x.free)}</td><td class="r"><b>${rp(x.total)}</b></td>
@@ -1258,8 +1313,8 @@ function viewRestore() {   // before the first render: pick the saved page and t
     viewWant = Number(v.y) > 0 ? Number(v.y) : 0;
   } catch (e) {}
 }
-let viewTick = 0;
-addEventListener('scroll', () => { if (!viewTick) viewTick = requestAnimationFrame(() => { viewTick = 0; viewSave(); }); }, {passive: true});
+let viewTick = 0;   // save the position a moment after scrolling stops, not on every scrolled frame (writing storage that often made phones stutter)
+addEventListener('scroll', () => { clearTimeout(viewTick); viewTick = setTimeout(viewSave, 250); }, {passive: true});
 addEventListener('pagehide', viewSave);
 document.querySelectorAll('.logout').forEach(b => b.insertAdjacentHTML('afterbegin', `<span class="logic">${icon('signout', 'regular', 20)}</span>`));
 $('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };

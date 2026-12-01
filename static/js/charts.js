@@ -15,9 +15,12 @@
 const CAT_COLOR = {
   'Food & drink': '#ff9f1c', 'Groceries': '#34c38f', 'Transport': '#4c8dff', 'Entertainment': '#a06cff', 'Date': '#ff5c8a', 'Shopping': '#ff7b54',
   'Health': '#1fc8c0', 'Housing': '#5b6ee1', 'Installments': '#f25f5c', 'Subscriptions': '#00a6d6', 'Bills & utilities': '#f4c430',
-  'Laundry': '#9adf6a', 'Investment': '#2d3a8c', 'Other': '#9aa3bd',
+  'Laundry': '#9adf6a', 'Family': '#d946ef', 'Investment': '#2d3a8c', 'Other': '#9aa3bd',
 };
 const OTHERS_COLOR = '#b4bbd2', TOP_N = 5;
+// only the grey "Others (n)" slice is grey: a category without a colour of its own (a future one) gets a bright colour made from its name
+const FALLBACK = ['#e76f51', '#2a9d8f', '#e9c46a', '#8338ec', '#06d6a0', '#ef476f', '#118ab2', '#fb8500'];
+const catColor = name => CAT_COLOR[name] || FALLBACK[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % FALLBACK.length];
 const SPEND_PARTS = [['fixed', 'Fixed expenses'], ['daily', 'Daily budget'], ['date', 'Date budget'], ['free', 'Free to use']];
 const TREND_TYPES = [['stacked', 'Stacked'], ['stacked100', 'Stacked 100%']];
 // both choices are remembered in this browser until the user logs out or exits the demo (see the logout handler in app.js)
@@ -104,7 +107,7 @@ const toGrey = (h, k) => { const [r, g, b] = hexRgb(h), G = [214, 218, 228]; ret
 function groupRows(rows) {
   const tot = {}; rows.forEach(r => { tot[r.cat] = (tot[r.cat] || 0) + r.amt; });
   const ranked = Object.entries(tot).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
-  const groups = ranked.slice(0, TOP_N).map(([name, total]) => ({name, color: CAT_COLOR[name] || OTHERS_COLOR, total, members: [name]}));
+  const groups = ranked.slice(0, TOP_N).map(([name, total]) => ({name, color: catColor(name), total, members: [name]}));
   const rest = ranked.slice(TOP_N);
   if (rest.length) groups.push({name: `Others (${rest.length})`, color: OTHERS_COLOR, total: rest.reduce((a, e) => a + e[1], 0), members: rest.map(e => e[0]), detail: rest});
   return groups;
@@ -191,9 +194,11 @@ function setDonutDay(i) {   // called while hovering the trend chart
   donutDay = i; resetHover(); viewGroups = donutGroups();
   fillDonut(true);
 }
+const sliceRadius = vals => vals.filter(v => v > 0).length > 1 ? 6 : 0;   // one slice is a plain full ring: rounded ends would leave a notch where it meets itself
+const sliceBorder = vals => vals.filter(v => v > 0).length > 1 ? 3 : 0;   // the white outline of a single full ring is drawn by donutFx (a border would leave a radial line at the top)
 function fillDonut(animate) {   // put the current view into the existing donut and animate to it
   const ds = donutChart.data.datasets[0], cols = viewGroups.map(g => g.color);
-  donutChart.data.labels = viewGroups.map(g => g.name); ds.data = donutValues(); ds.backgroundColor = cols; ds.hoverBackgroundColor = cols;
+  donutChart.data.labels = viewGroups.map(g => g.name); ds.data = donutValues(); ds.borderRadius = sliceRadius(ds.data); ds.borderWidth = sliceBorder(ds.data); ds.backgroundColor = cols; ds.hoverBackgroundColor = cols;
   donutPills();
   donutChart.options.animation = anim(animate);
   donutChart.update();
@@ -272,7 +277,7 @@ const donutFx = safe({   // applies the hover animation (grow / grey) right befo
     const meta = chart.getDatasetMeta(0), r = meta.controller.innerRadius; if (!(r > 0)) return;
     meta.data.forEach((a, i) => {
       if (!fin(a.x, a.y, a.outerRadius, a.startAngle, a.endAngle) || !(a.endAngle - a.startAngle > .01) || !(a.outerRadius > r + 4)) return;
-      const R = a.outerRadius, pad = 2.2 / R, s = a.startAngle + pad, e = a.endAngle - pad, x = a.x, y = a.y; if (e <= s) return;
+      const R = a.outerRadius, full = a.endAngle - a.startAngle > 2 * Math.PI - .01, pad = full ? 0 : 2.2 / R, s = a.startAngle + pad, e = a.endAngle - pad, x = a.x, y = a.y; if (e <= s) return;
       c.save(); try {   // save/restore always stay paired, even if something below fails
       c.beginPath(); c.arc(x, y, R - 1.5, s, e); c.arc(x, y, r + 1.5, e, s, true); c.closePath(); c.clip();
       const tube = c.createRadialGradient(x, y, r, x, y, R);
@@ -283,6 +288,7 @@ const donutFx = safe({   // applies the hover animation (grow / grey) right befo
       sheen.addColorStop(0, `rgba(255,255,255,${.38 * (1 - (hv.fade[i] || 0) * .6)})`); sheen.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = sheen; c.fillRect(x - R, y - R, 2 * R, 2 * R);
       } finally { c.restore(); }
+      if (full) { c.save(); try { c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, R - 1.5, 0, 2 * Math.PI); c.stroke(); c.beginPath(); c.arc(x, y, r + 1.5, 0, 2 * Math.PI); c.stroke(); } finally { c.restore(); } }   // the same white edges the slices have
     });
   },
 });
@@ -318,7 +324,7 @@ function drawDonut(d, animate) {
   donutChart = new Chart(cv, {
     type: 'doughnut',
     data: {labels: viewGroups.map(g => g.name), datasets: [{data: donutValues(), backgroundColor: cols, hoverBackgroundColor: cols,
-      borderColor: '#fff', hoverBorderColor: '#fff', borderWidth: 3, borderRadius: 6, hoverOffset: 0}]},
+      borderColor: '#fff', hoverBorderColor: '#fff', borderWidth: sliceBorder(donutValues()), borderRadius: sliceRadius(donutValues()), hoverOffset: 0}]},
     options: {
       cutout: '62%', maintainAspectRatio: false, layout: {padding: padding(cv.parentElement.clientWidth || 460)}, animation: anim(animate),
       onHover: (e, els) => { try { donutHoverSet(els.length ? els[0].index : -1); } catch (err) { console.warn(err); } },
@@ -491,6 +497,13 @@ function freshCanvas(id) {
   const cv = document.createElement('canvas'); cv.id = id; old.replaceWith(cv); return cv;
 }
 
+// everything the two charts are drawn from, as one string: render() keeps the drawn charts when it is the same as last time
+function chartSig() {
+  const c = K().c, nxt = S.cycles[S.cycles.indexOf(c) + 1];
+  return JSON.stringify([c.id, c.payday, nxt ? nxt.payday : today(), [...spendParts].sort(), trendType, hideNums, innerWidth,
+    spendParts.has('fixed') ? c.fixed.map(x => [x.cat, x.amount]) : 0,
+    ['daily', 'date', 'free'].map(k => spendParts.has(k) ? c.env[k].spends.map(x => [x.date, x.cat, x.amt]) : 0), c.env.daily.cap]);
+}
 function drawCharts(part, animate) {
   if (!document.getElementById('donutC') || !document.getElementById('trendC') || typeof Chart === 'undefined') return;
   chartDefaults();
