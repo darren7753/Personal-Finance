@@ -87,7 +87,7 @@ input:disabled{background:rgba(30,40,100,.06);color:#59607a}
 ::placeholder{color:#9aa1b6}
 form.add{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 form.add input{flex:1}form.add input.n{flex:0 0 130px}
-form.add button{border:1px solid rgba(255,255,255,.75);background:linear-gradient(180deg,#ffd877,#ffb02b 55%,#f59a00);border-radius:14px;font:inherit;font-weight:900;padding:0 20px;cursor:pointer;height:40px;color:#3a2600;
+form.add button:not(.cs-btn){border:1px solid rgba(255,255,255,.75);background:linear-gradient(180deg,#ffd877,#ffb02b 55%,#f59a00);border-radius:14px;font:inherit;font-weight:900;padding:0 20px;cursor:pointer;height:40px;color:#3a2600;
   box-shadow:0 6px 14px rgba(245,154,0,.35),inset 0 1px 1px #fff,inset 0 -3px 6px rgba(160,90,0,.2)}
 input.amt{width:140px;text-align:right;font-weight:900}
 .chk,input.chk{width:18px;height:18px;accent-color:#f59a00;cursor:pointer;flex:none;padding:0;box-shadow:none}
@@ -360,7 +360,7 @@ aside .cs{margin:4px 0 16px}
 .chip{border:1px solid var(--edge-green);box-shadow:none}
 .danger{border:1px solid var(--edge-red);box-shadow:0 5px 12px rgba(255,45,85,.2)}
 .danger:disabled{border-color:rgba(30,40,100,.12)}
-.cta,form.add button{border:1px solid var(--edge-orange);box-shadow:0 8px 18px rgba(245,154,0,.38),inset 0 -4px 8px rgba(160,90,0,.22)}
+.cta,form.add button:not(.cs-btn){border:1px solid var(--edge-orange);box-shadow:0 8px 18px rgba(245,154,0,.38),inset 0 -4px 8px rgba(160,90,0,.22)}
 .cta:hover{box-shadow:0 12px 22px rgba(245,154,0,.42),inset 0 -4px 8px rgba(160,90,0,.22)}
 .cta:active{box-shadow:0 3px 8px rgba(245,154,0,.3),inset 0 2px 4px rgba(160,90,0,.3)}
 .cta.ghost{border:1px solid var(--edge-orange);box-shadow:0 6px 14px rgba(245,154,0,.25),inset 0 -3px 6px rgba(190,110,0,.15)}
@@ -816,3 +816,124 @@ th,th.r{text-align:center}
 .snapbg .funnelcard{overflow:visible}
 /* the title inside a node must never be squeezed (Cash saving's title lost the bottom of the "g" because the tall node shrank it) */
 .dnode .dt{flex-shrink:0}
+
+/* =====================================================================================
+   RESPONSIVE, ROUND 2 (1 Dec 2026): phone and tablet polish. Kept last so it wins over the chart and diagram blocks above.
+   ===================================================================================== */
+/* the diagram scrolls sideways on phones and tablets: say so under it (app.js adds .scrolls when it really does) */
+.swipehint{display:none;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:12px;font-weight:800}
+.fcwrap.scrolls .swipehint{display:flex}
+/* a table with nothing in it shows only its "Nothing yet" line, no column headings */
+table.empty tr.hr{display:none}
+
+@media(max-width:1200px){
+  /* one chart per row: the trend chart has its own height (flex:1 squeezed it to nothing when the card was not stretched) */
+  .chartcard .tcanvas{flex:0 0 272px;height:272px}
+}
+
+@media(max-width:900px){
+  /* Fixed expenses header: title with the item count under it, amount on the right, all in one block */
+  .card>.row.foldhead{display:grid;grid-template-columns:auto 1fr auto;column-gap:10px;row-gap:2px;align-items:center;flex-wrap:nowrap}
+  .card>.row.foldhead>.chev{grid-row:1/3}
+  .card>.row.foldhead>.t{grid-column:2;grid-row:1}
+  .card>.row.foldhead>.s{grid-column:2;grid-row:2;margin:0 !important;flex:none}
+  .card>.row.foldhead>.a{grid-column:3;grid-row:1/3;margin:0 !important;white-space:nowrap}
+
+  /* summary tables (History, All cycles) as cards: one "label ... value" line per column, like a receipt */
+  .tscroll.cards table.kvt tr:not(.hr){display:block;padding:14px 16px;margin:8px 0;border:0;border-radius:18px;
+    background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,255,255,.32));box-shadow:0 4px 12px rgba(40,50,120,.06),inset 0 1px 1px #fff}
+  .tscroll.cards table.kvt tr.cur{background:rgba(255,200,80,.2)}
+  .tscroll.cards table.kvt td{display:block;padding:4px 0;text-align:right !important}   /* the label floats left, the value (and a note like "(20%)") stays together on the right */
+  .tscroll.cards table.kvt td[data-label]::before{float:left;margin:0 14px 0 0;text-align:left;text-transform:none;letter-spacing:0;font-size:13px;font-weight:700;color:var(--mute);line-height:inherit;padding-top:2px}
+  .tscroll.cards table.kvt td:first-child{font-size:16px;padding:0 0 8px;margin-bottom:4px;border-bottom:1px solid var(--line);text-align:left !important}
+  .tscroll.cards table.kvt td:first-child::before{display:none}
+  .tscroll.cards table.kvt tr{position:relative}
+  .tscroll.cards table.kvt td:last-child:not([data-label]){position:absolute;top:8px;right:8px;padding:0}   /* the Open button sits next to the cycle name */
+  .tscroll.cards table.kvt.hist td:last-child{margin-top:6px;padding-top:10px;border-top:2px dashed var(--line);font-size:16px}
+  .tscroll.cards table.kvt.hist td:last-child::before{font-size:15px;font-weight:900;color:var(--ink)}
+}
+
+@media(max-width:700px){
+  /* KPI cards: one compact row each (logo, name, amount on the right) instead of four tall cards that fill the whole screen */
+  .g4>.pocket:not(.mini){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 12px;padding:12px 14px;border-radius:20px;min-height:0}
+  .g4>.pocket:not(.mini)::after{top:-70%;height:90%}
+  .g4>.pocket:not(.mini) .row{display:contents}
+  .g4>.pocket:not(.mini) img.logo,.g4>.pocket:not(.mini) .ico{width:52px !important;height:36px !important;border-radius:12px !important;padding:6px 7px;flex:none}
+  .g4>.pocket:not(.mini) .ico svg{width:20px;height:20px}
+  .g4>.pocket:not(.mini) .row>div:not(.ico){flex:1 1 auto;min-width:0;position:relative}
+  .g4>.pocket:not(.mini) .name{font-size:15px;line-height:1.2;white-space:normal}
+  .g4>.pocket:not(.mini) .sub{font-size:11px}
+  .g4>.pocket:not(.mini) .big-num{margin:0 0 0 auto;padding:0;font-size:19px;line-height:24px;text-align:right;white-space:nowrap}
+  .g4>.pocket:not(.mini) .slipb{order:5;width:36px;height:36px;border-radius:12px;margin:0}
+  .g4>.pocket:not(.mini) .slipb svg{width:18px;height:18px}
+
+  /* page tabs: all of them visible, equal width (2 x 2 for the four Spending tabs), nothing hidden off-screen */
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;overflow:visible}
+  .tabs:has(>.tab:nth-child(4)){grid-template-columns:1fr 1fr}
+  .tab{min-width:0;padding:9px 6px;white-space:normal;line-height:1.25}
+  .tab span{white-space:nowrap;font-size:11px}
+
+  /* cash saving breakdown: amounts never wrap, labels may */
+  .pocket .kv{gap:12px;font-size:14px;align-items:baseline}
+  .pocket .kv>span:last-child{white-space:nowrap;text-align:right}
+  .pocket .kv.total{font-size:17px}
+}
+@media(max-width:360px){
+  .g4>.pocket:not(.mini) .big-num{flex-basis:100%;margin:0;text-align:left;padding-left:64px}
+  .tab span{font-size:10px}
+}
+@media(max-width:1460px){
+  .pair{grid-template-columns:1fr}   /* Sell stocks: date and stock each get the full width, so neither is cut off (the card is narrow below 1,461 px) */
+}
+/* a remarks field never shrinks to a stub: it moves to its own line instead (Sell gold on tablets) */
+form.add input[name=note]{min-width:180px}
+/* amounts typed straight into a table row (Holdings: Invested) need room for a 9-digit number */
+.tscroll:not(.cards) td input.money{min-width:150px}
+/* stacked-card tables: a cell with an amount field gets its own full-width line, so a 9-digit amount is never cut off
+   (span 2 does not work here: with auto-fit columns it broke the full-width date and category cells) */
+/* only a filled-in amount needs it (edit rows, Holdings); the empty add row keeps Remarks and Amount side by side */
+.tscroll.cards td:has(>input.money[value]:not([value=""])),.tscroll.cards tr:has(input.money[value]:not([value=""])) td:has(>input[name=note]){grid-column:1/-1}
+/* tablets: a stacked add or edit row is a tidy 2 x 2 form (date | category, remarks | amount) with the button under it */
+@media(min-width:560px){
+  .tscroll.cards tr.newrow,.tscroll.cards tr.editing{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tscroll.cards tr.newrow td:has(>.cs),.tscroll.cards tr.newrow td:has(>.dp),.tscroll.cards tr.editing td:has(>.cs),.tscroll.cards tr.editing td:has(>.dp),
+  .tscroll.cards tr.editing td:has(>input.money[value]:not([value=""])),.tscroll.cards tr.editing td:has(>input[name=note]){grid-column:auto}
+}
+/* phones: the Stocks and Gold summary boxes (P&L, Return, Total equity...): label with its note under it on the left,
+   the number on the right, never broken over two lines */
+@media(max-width:700px){
+  .grid.g3>.stat{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center}
+  .grid.g3>.stat>.s:first-child{grid-column:1;grid-row:1;font-weight:800;color:var(--ink)}
+  .grid.g3>.stat>.s:last-child:not(:first-child){grid-column:1;grid-row:2;font-size:11px}
+  .grid.g3>.stat>b,.grid.g3>.stat>input.big{grid-column:2;grid-row:1/3;white-space:nowrap;text-align:right}
+}
+@media(max-width:360px){
+  .grid.g3>.stat>input.big{grid-column:1/-1;grid-row:auto;text-align:left}
+}
+/* phones: a stacked form's date picker / dropdown must not keep its desktop "flex:0 0 160px" (in a column that became 160 px of height) */
+@media(max-width:700px){
+  form.add>.cs{flex:none !important;width:100%}
+}
+/* a label and its value (Buy price per gram  IDR 2,193,507) wrap to the next line together, never apart */
+.nwpair{display:inline-flex;align-items:baseline;gap:8px;white-space:nowrap}
+
+/* =====================================================================================
+   SPEED (1 Dec 2026): phones, tablets and touch screens skip the live blur.
+   backdrop-filter re-blurs whatever is behind a panel on every scrolled frame, the most expensive effect a browser has;
+   on the soft page gradient a slightly more opaque panel looks almost the same.
+   ===================================================================================== */
+@media(max-width:900px),(hover:none){
+  *,*::before,*::after{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}
+  :root{--glass:linear-gradient(145deg,rgba(255,255,255,.80),rgba(255,255,255,.52))}
+  .navs{background:linear-gradient(160deg,rgba(255,255,255,.97),rgba(255,255,255,.88))}
+  .cs-menu{background:linear-gradient(160deg,rgba(255,255,255,.99),rgba(255,255,255,.95)) !important}
+  .mdl{background:linear-gradient(160deg,#fff,rgba(255,255,255,.96)) !important}
+  .mdl-back{background:rgba(30,40,100,.38)}
+  #tip,#chartTip{background:rgba(27,32,51,.97)}
+}
+/* the pulsing "Live" dot: a ring that grows and fades (transform and opacity only, drawn by the GPU without repainting the page),
+   instead of an animated shadow that repainted its corner of the page 60 times a second, forever */
+.live.on i{position:relative;animation:none;box-shadow:none}
+.live.on i::after{content:"";position:absolute;inset:0;border-radius:50%;background:rgba(10,157,88,.55);animation:livering 1.6s ease-out infinite;will-change:transform,opacity}
+@keyframes livering{0%{transform:scale(1);opacity:.9}70%{transform:scale(2.6);opacity:0}100%{transform:scale(2.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.live.on i::after{animation:none;opacity:0}}
