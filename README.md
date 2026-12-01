@@ -11,13 +11,14 @@ Spreadsheets and bank apps never matched how I actually think about money. I get
 - **20%** goes straight into a cash saving.
 - The rest pays my **fixed expenses**, then funds three budgets: **daily**, **date** and **free to use**.
 - Whatever is left in a budget can be moved into cash saving, or carried over to the next month.
+- Other income that is not salary can be added to cash saving too.
 - New money for investing (stocks and gold) is taken from cash saving, so my wealth is always honest.
 
 So I made a small website that follows exactly those rules.
 
 ## What it does
 
-- **Dashboard:** a flow diagram that shows how one salary branches into savings, fixed expenses and budgets, and what is left in each, plus spending charts (a donut by category and a daily trend).
+- **Dashboard:** a flow diagram that shows how one salary branches into savings, fixed expenses and budgets, and what is left in each, plus spending charts: a donut by category (with a Top 5, Top 10 or All switch) and a daily trend that shows every category.
 - **Wealth:** cash saving, stocks (Stockbit) and gold (Treasury) in one place, with live prices, profit or loss, and buying and selling that moves money to and from cash saving. The stock maths copies Stockbit's own, so my numbers match the app.
 - **Spending:** every expense by budget, with a daily cap that turns each day green or red.
 - **Pay cycles:** start a new cycle every payday. Past cycles stay saved and can be opened any time.
@@ -115,6 +116,7 @@ This is the whole idea behind the app: one salary, split the same way every mont
 ```mermaid
 flowchart TD
     SAL["Salary<br/>paid on payday, starts a new cycle"] --> CASH["20% to Cash saving"]
+    INC["Other income<br/>money that is not salary"] --> CASH
     SAL --> REST["Remaining 80%"]
     REST --> FIX["Fixed expenses<br/>copied to every new cycle"]
     FIX --> DAILY["Daily budget<br/>with a per-day cap"]
@@ -139,7 +141,7 @@ flowchart TD
     classDef inflow fill:#e3f6e8,stroke:#2e9d4f,color:#222
     classDef box fill:#fff4e0,stroke:#e08a00,color:#222
     classDef wealth fill:#ece8ff,stroke:#2f2590,color:#222
-    class SAL,CASH inflow
+    class SAL,INC,CASH inflow
     class REST,FIX,DAILY,DATE,FREE,NEXT box
     class STK,GLD,W wealth
 ```
@@ -313,7 +315,7 @@ flowchart TD
 
 ### How the finance summary picture gets to Telegram
 
-The diagram depends on live prices that only the browser has, so the browser draws the picture and the bot only passes it on. That means the picture is only as new as the last time the website was open, which is why the caption shows when it was taken.
+The diagram depends on live prices that only the browser has, so the browser draws the picture and the bot only passes it on. That means the picture is only as new as the last time the website was open, which is why the caption shows when it was taken. To keep phones smooth, a phone only draws the picture when the page is hidden or after 45 seconds without a touch.
 
 ```mermaid
 sequenceDiagram
