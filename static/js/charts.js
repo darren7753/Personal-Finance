@@ -49,7 +49,7 @@ function chartSection() {
   return `<div class="chartbar"><h2 style="margin:0">Spending breakdown <span class="s">From payday until today</span></h2>
     <div class="chartfilter"><div class="cs"><button type="button" class="cs-btn" id="spendBtn" aria-haspopup="listbox" onclick="event.stopPropagation();spendMenu(this)" onkeydown="if(['ArrowDown','Enter',' '].includes(event.key)){event.preventDefault();event.stopPropagation();spendMenu(this)}">${spendBtnHtml()}</button></div></div></div>
   <div class="grid g2 charts">
-    <div class="card chartcard"><div class="chead"><div class="t">By category</div><span class="s" id="donutScope"></span>
+    <div class="card chartcard"><div class="chead"><div class="ctitle"><div class="t">By category</div><div class="s" id="donutScope">All days</div></div>
       <div class="donuttop"><select aria-label="Categories shown" onchange="setDonutTop(this.value)">${DONUT_TOPS.map(([v, l]) => `<option value="${v}" ${v === donutTop ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div class="dcanvas"><canvas id="donutC"></canvas><div class="dlabels" id="donutLabels"></div><div class="dcenter" id="donutCenter"></div></div><div id="donutLegend"></div></div>
     <div class="card chartcard"><div class="chead"><div class="t">Daily trend</div>
@@ -171,7 +171,7 @@ const donutValues = () => viewGroups.map(g => g.total);
 function donutText() {   // the centre text and the small note next to the card title
   const center = document.getElementById('donutCenter'), scope = document.getElementById('donutScope'); if (!center || !chartData) return;
   const vals = donutValues(), tot = vals.reduce((a, v) => a + v, 0), g = donutHover >= 0 ? viewGroups[donutHover] : null;
-  scope.textContent = donutDay == null ? '' : 'Showing ' + fmtDate(chartData.days[donutDay]);
+  scope.textContent = donutDay == null ? 'All days' : fmtDate(chartData.days[donutDay]);
   const r = donutChart ? donutChart.getDatasetMeta(0).controller.innerRadius || 80 : 80, v = g ? vals[donutHover] : tot, small = r < 64;
   center.style.fontSize = Math.max(9, Math.min(18, r * .24)) + 'px';   // the text always fits inside the hole
   center.innerHTML = `<div class="dc-t" style="${g ? 'color:' + g.color : ''}">${esc(g ? g.name : donutDay == null ? 'Total spent' : dayLabel(chartData.days[donutDay]))}</div>
