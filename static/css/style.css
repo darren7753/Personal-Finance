@@ -406,8 +406,8 @@ aside .cs{margin:4px 0 16px}
 
 /* =====================================================================================
    RESPONSIVE LAYOUT
-   1461px and up : sidebar + 4-column KPI cards (laptop and desktop)
-   901 to 1460px : narrower sidebar, 2-column KPI cards (small laptops, iPad landscape)
+   1240px and up : sidebar + 4-column KPI cards (every laptop and desktop); sizes inside the cards follow the card's width, see LAPTOPS at the end
+   901 to 1239px : 2-column KPI cards (iPad landscape, small windows)
    900px and down: sidebar becomes a top bar, floating bottom navigation (iPad portrait, phones)
    700px and down: tables turn into stacked cards, forms stack, 1-column KPI cards
    Keep every responsive rule in this section so it wins the cascade.
@@ -441,7 +441,7 @@ aside .cs{margin:4px 0 16px}
 
 /* stacked version of the salary diagram, used when the card is too narrow for the five-column drawing */
 /* ----- small laptops and iPad landscape ----- */
-@media(max-width:1460px){
+@media(max-width:1239px){
   .g4{grid-template-columns:1fr 1fr}
 }
 @media(max-width:1200px){
@@ -882,8 +882,8 @@ table.empty tr.hr{display:none}
   .g4>.pocket:not(.mini) .big-num{flex-basis:100%;margin:0;text-align:left;padding-left:64px}
   .tab span{font-size:10px}
 }
-@media(max-width:1460px){
-  .pair{grid-template-columns:1fr}   /* Sell stocks: date and stock each get the full width, so neither is cut off (the card is narrow below 1,461 px) */
+@media(max-width:1519px){
+  .pair{grid-template-columns:1fr}   /* Sell stocks: date and stock each get the full width, so neither is cut off (the card is narrow below 1,520 px) */
 }
 /* a remarks field never shrinks to a stub: it moves to its own line instead (Sell gold on tablets) */
 form.add input[name=note]{min-width:180px}
@@ -970,3 +970,49 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;tr
 .donuttop{margin-left:auto;width:160px;flex:none}
 .donuttop .cs-btn{height:36px;font-size:13px;border-radius:12px}
 @media(max-width:420px){.donuttop{width:140px}}
+
+/* =====================================================================================
+   LAPTOPS (2 Dec 2026): one layout for every laptop width (about 1,240 to 1,700 px).
+   Text in the KPI cards is sized from the card itself (cqw = 1% of the card's inner width), so an amount always stays on one line.
+   Wide screens reach the upper limits, which are the original sizes.
+   ===================================================================================== */
+@media(min-width:701px){
+  .g4>.pocket,.g4>.stat{container-type:inline-size}
+  .g4>.pocket:not(.mini) .row{gap:clamp(9px,5cqw,14px)}
+  .g4>.pocket:not(.mini) img.logo,.g4>.pocket:not(.mini) .ico{width:clamp(52px,30cqw,86px) !important}
+  .g4>.pocket:not(.mini) .name{font-size:clamp(14px,8cqw,19px)}
+  .g4>.pocket:not(.mini) .sub{font-size:clamp(11px,5.6cqw,13px);white-space:nowrap}
+  .g4>.pocket:not(.mini) .big-num{font-size:clamp(18px,12.6cqw,32px);white-space:nowrap}
+  .g4>.pocket.mini .row{gap:clamp(8px,5cqw,12px)}
+  .g4>.pocket.mini img.logo,.g4>.pocket.mini .ico{width:clamp(42px,27cqw,64px) !important}
+  .g4>.pocket.mini .name{font-size:clamp(12px,6.6cqw,14px)}
+  .g4>.pocket.mini .sub{font-size:clamp(10px,5.2cqw,11px);white-space:nowrap}
+  .g4>.pocket.mini .big-num,.g4>.pocket.mini input.big{font-size:clamp(18px,12cqw,24px);white-space:nowrap}
+  .g4>.stat b{font-size:clamp(14px,8cqw,22px);white-space:nowrap}
+  .tscroll:not(.cards) td.r,.tscroll:not(.cards) table.hist td:first-child{white-space:nowrap}
+}
+/* a table that is slightly too wide for its card: smaller text and padding (app.js adds .tight; it becomes stacked cards only when that is not enough) */
+/* only colours may animate inside a table: sizes must change at once, because wrapTables() measures right after switching classes */
+.tscroll tr td,.tscroll input,.tscroll .cs-btn{transition-property:background,background-color,color,box-shadow,border-color,opacity}
+.tscroll.tight table{font-size:12.5px}
+.tscroll.tight th{font-size:10.5px;padding:8px 6px;letter-spacing:.3px}
+.tscroll.tight th[style]{width:auto !important}
+.tscroll.tight td{padding:11px 6px}
+.tscroll.tight td .s,.tscroll.tight td.s{font-size:11px}
+.tscroll.tight input:not(.chk),.tscroll.tight .cs-btn{height:36px;font-size:12.5px;padding:0 9px;gap:6px}
+.tscroll.tight td input.money{min-width:112px}
+.tscroll.tight td input[type=number]{min-width:62px}
+.tscroll.tight table input[name=ticker]{min-width:90px;padding:0 6px}
+.tscroll.tight td input[name=note]{min-width:90px}
+.tscroll.tight td:has(>.dp){min-width:156px}
+.tscroll.tight .cta.inline{padding:8px 13px !important;font-size:13px}
+/* chart cards: the day sits under the title, so hovering a day never moves the dropdown or the ring */
+.chead .ctitle{min-width:0}
+.ctitle .s{white-space:nowrap;margin-top:1px}
+.chartfilter{width:340px;max-width:100%}
+@media(max-width:700px){.chartfilter{width:100%}}
+@media(min-width:1201px) and (max-width:1600px){.charts{grid-template-columns:1fr 1fr}}
+/* the sideways scrollbar of the diagram (small windows only) looks like the chart's, not like the browser's grey bar */
+.funnelcard::-webkit-scrollbar{height:8px}
+.funnelcard::-webkit-scrollbar-track{background:transparent;margin:0 24px}
+.funnelcard::-webkit-scrollbar-thumb{background:rgba(30,40,100,.18);border-radius:8px}

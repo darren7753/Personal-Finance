@@ -193,13 +193,16 @@ function wrapTables() {
     const labels = head ? [...head.cells].map(c => c.textContent.trim()) : [], cols = labels.length || (rows[0] ? rows[0].cells.length : 0);
     t.style.setProperty('--cols', cols);
     const box = t.parentElement;
-    box.classList.toggle('cards', innerWidth <= 700);                                   // phones: every table becomes stacked cards
+    box.classList.remove('tight'); box.classList.toggle('cards', innerWidth <= 700);                                   // phones: every table becomes stacked cards
     t.classList.toggle('empty', !!head && rows.every(r => r === head || (r.cells.length === 1 && r.cells[0].colSpan > 1)));   // nothing in it: no column headings
     if (head) { head.classList.add('hr'); rows.forEach(r => { if (r === head) return; let col = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && labels[col]) c.dataset.label = labels[col]; col += c.colSpan; }); }); }
     if (!box.classList.contains('cards')) later.push([t, box]);
   });
-  const toCards = later.filter(([t, box]) => box.scrollWidth > box.clientWidth + 1   // a table that does not fit its card
-    || [...t.querySelectorAll('tr.newrow,tr.editing')].some(r => [...r.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not(.cs-native),.cs')].some(fieldCut)));   // or a squeezed add / edit row
+  const cut = ([t, box]) => box.scrollWidth > box.clientWidth + 1   // a table that does not fit its card
+    || [...t.querySelectorAll('tr.newrow,tr.editing')].some(r => [...r.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not(.cs-native),.cs')].some(fieldCut));   // or a squeezed add / edit row
+  const tight = later.filter(cut); tight.forEach(([, box]) => box.classList.add('tight'));   // first try smaller text and padding (laptops) ...
+  const toCards = tight.filter(cut);                                                        // ... and only then stacked cards
+  toCards.forEach(([, box]) => box.classList.remove('tight'));
   toCards.forEach(([, box]) => box.classList.add('cards'));
 }
 // true when a field is too narrow for what it shows: a dropdown whose label is cut, or an input whose value or placeholder does not fit
@@ -350,10 +353,14 @@ const BANK = {bca: '#0060AF', jago: '#FFB020', gopay: '#00AED5', fixed: '#ff2d55
 // The node width depends on the room inside the diagram card. The first render happens before the page's vertical
 // scrollbar exists, so `fitDiagram()` re-measures the real card after layout and rebuilds only the diagram if needed.
 // The branched diagram is always drawn the same way (the user rejected a stacked version without branches). When the card is
-// too narrow for five columns of nodes (nodes never go below 200 px) the card scrolls sideways.
-let diagAvail = 0, lastNW = 0;
+// too narrow for five columns of the smallest nodes, the whole drawing is scaled down to fit (laptops); below MIN_ZOOM the text
+// would be too small to read, so it keeps its size and the card scrolls sideways (phones, small tablets).
+let diagAvail = 0, lastFit = '';
 const DPAD = 22;   // room at the left of the diagram for the purple Total wealth frame
-const nwFor = avail => Math.max(200, Math.min(300, Math.floor((avail - DPAD - 4 * 28) / 5)));   // 200 px is the narrowest node that still fits its longest line ("20% this cycle  +IDR 2,596,320")
+const MIN_NW = 172, MIN_ZOOM = .75;   // 172 px is the narrowest node that still fits a 9-digit amount, or a budget name next to its logo
+const nwFor = avail => Math.max(MIN_NW, Math.min(300, Math.floor((avail - DPAD - 4 * 28) / 5)));
+const zoomFor = avail => { const z = avail / (DPAD + 5 * nwFor(avail) + 4 * 28); return z >= 1 || z < MIN_ZOOM ? 1 : Math.floor(z * 1000) / 1000; };
+const fitKey = avail => nwFor(avail) + '/' + zoomFor(avail);
 function decorateDiagram() {
   document.querySelectorAll('.diagram svg path:not(.dash)').forEach(p => p.setAttribute('pathLength', '1'));   // dashed arrows are not drawn in, they fade in
   document.querySelectorAll('.dnode').forEach((n, i) => { const t = parseFloat(n.style.top); n.style.setProperty('--d', (isNaN(t) ? 0.1 + i * 0.05 : 0.12 + t / 1000).toFixed(2) + 's'); });
@@ -363,8 +370,8 @@ function fitDiagram() {
   const card = document.querySelector('.funnelcard'); if (!card || tab !== 'dash') return;
   const cs = getComputedStyle(card), avail = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (avail <= 0) return;
   diagAvail = avail; snapCardW = card.getBoundingClientRect().width;   // the picture (snapshot.js) uses the same card width
-  if (nwFor(avail) !== lastNW) { card.innerHTML = diagram(K()); decorateDiagram(); }
-  const scrolls = card.scrollWidth > card.clientWidth + 40; card.parentElement.classList.toggle('scrolls', scrolls);   // a few pixels too wide (just under ~1,520 px windows) is not worth a hint
+  if (fitKey(avail) !== lastFit) { card.innerHTML = diagram(K()); decorateDiagram(); }
+  const scrolls = card.scrollWidth > card.clientWidth + 4; card.parentElement.classList.toggle('scrolls', scrolls);
   // phones and tablets: the Dashboard (or another cycle) opens with the Salary node in the middle; a redraw of the same view
   // (an edit, a turned phone) keeps where the visitor had scrolled to
   if (scrolls) {
@@ -383,7 +390,8 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   const c = k.c, S = c.salary, env = c.env, sc = stockCalc(), gc = goldCalc();
   const avail = fixedAvail || diagAvail || (($('#view').clientWidth || 1100) - 60);
   const CG = 28, NH = 80, LV = 50, NW = nwFor(avail), G = '#0a9d58', PAD = DPAD;
-  if (!fixedAvail) lastNW = NW;
+  const zoom = fixedAvail ? 1 : zoomFor(avail);   // only on screen: the copied picture is always full size
+  if (!fixedAvail) lastFit = fitKey(avail);
   const pct = v => pc2(v / S * 100) + ' of salary';
   const X = i => PAD + i * (NW + CG);           // col 0-1 = saving + investments, 1 = fixed, 2-4 = budgets
   const Wd = PAD + 5 * NW + 4 * CG;
@@ -457,7 +465,7 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   // the arrows' shadow: the same arrows in a pale colour, a little wider and 3 px lower (much cheaper than a drop-shadow filter on each line)
   const lines = paths.join(''), SH = 'rgba(30,40,100,.13)';
   const shadow = lines.replace(/<path [^>]*class="dash"[^>]*\/>/g, '').split(`stroke="${ARROW}"`).join(`stroke="${SH}"`).split(`fill="${ARROW}"`).join(`fill="${SH}"`).split('stroke-width="3.5"').join('stroke-width="5"');
-  return `<div class="diagram" style="width:${Wd}px;height:${Ht}px;margin:0 auto">${frame}<svg width="${Wd}" height="${Ht}"><g class="ashadow" transform="translate(0 3)">${shadow}</g>${lines}</svg>${nodes.map(n => nodeHtml(n, true)).join('')}</div>`;
+  return `<div class="diagram" style="width:${Wd}px;height:${Ht}px;margin:0 auto${zoom < 1 ? `;zoom:${zoom}` : ''}">${frame}<svg width="${Wd}" height="${Ht}"><g class="ashadow" transform="translate(0 3)">${shadow}</g>${lines}</svg>${nodes.map(n => nodeHtml(n, true)).join('')}</div>`;
 }
 
 function noTracking(c) {
