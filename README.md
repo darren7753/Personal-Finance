@@ -361,7 +361,7 @@ The same code runs both locally and on the web. If `DATABASE_URL` is set, it use
 
 You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
 
-```powershell
+```bash
 uv run python app.py
 ```
 
