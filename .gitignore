@@ -8,8 +8,27 @@ secrets/
 client_secret*.json
 *.pem
 *.key
+# macOS
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# Windows
 desktop.ini
 Thumbs.db
+
+# Python and tool caches
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# local assistant settings
+.claude/
 
 # salary slips and other personal documents must never be committed
 *.pdf
