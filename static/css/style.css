@@ -577,6 +577,8 @@ html.booting aside,html.booting main{visibility:hidden}
 .cchip.logochip img{display:block;width:auto;max-width:64px}
 .cchip.logochip img[alt=Treasury]{height:13px}
 .cchip.logochip img[alt=Stockbit]{height:17px}
+/* Account column of "Moved to and from cash saving": every pill the same size (equalChips() in app.js sets the shared width) */
+.cchip.acct{height:26px;box-sizing:border-box;justify-content:center;white-space:nowrap}
 
 /* icon buttons for Edit (pencil) and Delete (trash): grey until hovered, then orange or pink-red */
 .ib{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:12px;border:0;background:transparent;color:var(--mute);cursor:pointer;padding:0;vertical-align:middle;transition:color .2s ease,background .2s ease,transform .2s ease}

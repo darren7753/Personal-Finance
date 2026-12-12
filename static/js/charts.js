@@ -17,9 +17,9 @@
 // and the "Others (n)" group a light grey, so the two never look alike either. A new category in categories.json without a colour here
 // gets the next unused colour from FALLBACK (in the order of the category list, so it is stable); add it to CAT_COLOR when adding a category.
 const CAT_COLOR = {
-  'Food & drink': '#ff9f1c', 'Groceries': '#34c38f', 'Transport': '#3f8f3a', 'Entertainment': '#a06cff', 'Date': '#ff5c8a', 'Shopping': '#a9744f',
+  'Food & drink': '#ff9f1c', 'Groceries': '#34c38f', 'Transport': '#3f8f3a', 'Entertainment': '#a06cff', 'Spouse': '#ff5c8a', 'Shopping': '#a9744f',
   'Health': '#1fc8c0', 'Housing': '#5b6ee1', 'Installments': '#f25f5c', 'Subscriptions': '#00a6d6', 'Bills & utilities': '#f4c430',
-  'Laundry': '#9adf6a', 'Family': '#d946ef', 'Investment': '#2d3a8c', 'Other': '#64748b',
+  'Laundry': '#9adf6a', 'Family': '#d946ef', 'Lending': '#7a1f3d', 'Investment': '#2d3a8c', 'Other': '#64748b',
 };
 const OTHERS_COLOR = '#c3c9d9';
 const FALLBACK = ['#7a1f3d', '#b38b00', '#0b6e6e', '#6a1b9a', '#8d3b12', '#556b2f'];

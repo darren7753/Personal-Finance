@@ -174,6 +174,7 @@ function decorate(entering) {
   enhanceDates();
   enhanceSelects();   // before wrapTables: the custom dropdowns change cell widths, and wrapTables measures whether each table fits
   wrapTables();
+  equalChips();
   fitDiagram();
   decorateDiagram();
   if (!keepCharts) lazyCharts(entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
@@ -181,6 +182,18 @@ function decorate(entering) {
   applyHide();
   centerTab();
 }
+
+// every pill in the Account column of "Moved to and from cash saving" gets the width of the widest one (at least the 79 px logo chip),
+// so logos and category names line up; measured after wrapTables, which can switch the table to smaller text
+function equalChips() {
+  document.querySelectorAll('table.acct').forEach(t => {
+    const chips = [...t.querySelectorAll('.cchip.acct')]; if (!chips.length) return;
+    chips.forEach(c => { c.style.width = ''; });
+    const w = Math.max(79, ...chips.map(c => Math.ceil(c.getBoundingClientRect().width)));
+    chips.forEach(c => { c.style.width = w + 'px'; });
+  });
+}
+if (document.fonts) document.fonts.ready.then(() => equalChips());   // Nunito can arrive after the first render
 
 // ---------- responsive helpers ----------
 // Every table goes inside a scroll box (a wide table scrolls inside its card instead of widening the page). The header row is
@@ -807,9 +820,9 @@ function goldPanel() {
 function transferList() {
   const list = [...S.wealth.transfers].sort((a, b) => b.date.localeCompare(a.date));
   return `<h2>Moved to and from cash saving <span class="s">Investments, sales, other income and other spending, also shown on the Spending page</span></h2>
-  <div class="card"><table>
+  <div class="card"><table class="acct">
     <tr><th>Date</th><th>Account</th><th>Remarks</th><th class="r">Amount</th><th></th></tr>
-    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip ${t.type === 'expense' || t.type === 'income' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : t.type === 'income' ? catLabel('Other income') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
+    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip acct ${t.type === 'expense' || t.type === 'income' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : t.type === 'income' ? catLabel('Other income') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
       <td class="r"><button class="ib del" data-tip="Delete" aria-label="Delete" onclick="delTransfer('${t.id}')">${icon('trash', 'regular', 18)}</button></td></tr>`).join('')}
     ${list.length ? '' : '<tr><td colspan="5" class="s" style="text-align:center;padding:22px">Nothing moved yet. Top up your stocks, buy or sell gold, add other income, and it will show here.</td></tr>'}
   </table></div>`;
@@ -1140,12 +1153,20 @@ let addDate = today(), openDays = new Set([today()]);
 const dayName = fmtDate;
 const diffText = (spentV, capV) => spentV <= capV ? `${inflow(capV - spentV)} under` : `${outflow(spentV - capV)} over`;
 
+// days of the cycle that have really passed: payday up to and including today (an older cycle ends the day before the next
+// payday), so a day without any spending still counts; entries dated outside that range stretch it, as in the charts
+function daysPassed(c, e) {
+  const nxt = S.cycles[S.cycles.indexOf(c) + 1], last = nxt ? shiftDay(nxt.payday, -1) : today();
+  let start = c.payday, end = last < today() ? last : today();
+  e.spends.forEach(x => { if (x.date < start) start = x.date; if (x.date > end) end = x.date; });
+  return {start, n: end < start ? 0 : Math.round((new Date(end + 'T00:00') - new Date(start + 'T00:00')) / 864e5) + 1};
+}
 function dailyStats(e) {
-  const cap = e.cap || 60000, days = new Set(e.spends.map(x => x.date)).size, sofar = cap * days, sp = spent(e), ok = sp <= sofar;
+  const cap = e.cap || 60000, {start, n: days} = daysPassed(cur(), e), sofar = cap * days, sp = spent(e), ok = sp <= sofar;
   return `<div class="grid g4" style="margin-bottom:18px;gap:14px">
     ${mini('plain', miniTile('calday', 'cyan'), 'Daily cap', `<input class="money big" inputmode="numeric" autocomplete="off" value="${fm(cap)}" onchange="setCap(this.value)">`, 'Per day', true)}
-    ${mini('plain', miniTile('calclock', 'cyan'), 'Days logged', days, `${rp(cap)} × ${days} ${days === 1 ? 'day' : 'days'}`)}
-    ${mini('plain', miniTile('databar', 'cyan'), 'Budget so far', rp(sofar), 'Cap × days logged')}
+    ${mini('plain', miniTile('calclock', 'cyan'), 'Days so far', days, days ? `Since ${fmtDate(start)}` : 'The cycle has not started yet')}
+    ${mini('plain', miniTile('databar', 'cyan'), 'Budget so far', rp(sofar), 'Cap × days so far')}
     ${mini('plain ' + (days ? (ok ? 'good' : 'bad') : ''), miniTile('calculator', days ? (ok ? 'green' : 'red') : 'cyan'), 'Actual spend so far', rp(sp), days ? icon(ok ? 'check' : 'warning', 'filled', 13) + ' ' + diffText(sp, sofar) : 'Nothing logged yet', false, days ? (ok ? 'pos' : 'neg') : '')}
   </div>`;
 }
@@ -1367,6 +1388,10 @@ $('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };
   S.cycles.forEach(c => Object.values(c.env).forEach(e => e.spends.forEach(x => { if (!x.cat) x.cat = 'Other'; })));
   S.cycles.forEach(c => c.fixed.forEach(x => { if (!x.cat) x.cat = 'Other'; delete x.icon; }));
   S.cycles.forEach(c => { if (!c.env.daily.cap) c.env.daily.cap = 60000; });
+  // the Date category was renamed Spouse (12 Dec 2026); the Date budget keeps its name
+  const reCat = x => { if (x.cat === 'Date') x.cat = 'Spouse'; };
+  S.cycles.forEach(c => { c.fixed.forEach(reCat); Object.values(c.env).forEach(e => e.spends.forEach(reCat)); });
+  S.wealth.transfers.forEach(reCat);
   S.cycles.forEach(c => { c.env.daily.icon = 'calday'; c.env.date.icon = 'heart'; c.env.free.icon = 'balloon'; });
   S.cycles.forEach(c => { c.env.date.wallet = 'jago'; c.env.free.wallet = 'jago'; });
   const dirty = JSON.stringify(S) !== raw;   // true only for a first-ever load or a data upgrade; a normal open never writes

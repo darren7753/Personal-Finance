@@ -83,7 +83,7 @@ const { demoState, demoQuotes } = (() => {
       const amt = roundTo(R(100000, Math.max(110000, Math.round(date * 0.5))), 5000);
       if (spentDate + amt > date) continue;
       spentDate += amt;
-      env.date.spends.push({date: dayInCycle(), cat: 'Date', note: pick(['Dinner date', 'Movie night', 'Coffee date']), amt});
+      env.date.spends.push({date: dayInCycle(), cat: 'Spouse', note: pick(['Dinner date', 'Movie night', 'Coffee date']), amt});
     }
     if (R(0, 1) && free > 600000) env.free.spends.push({date: dayInCycle(), cat: 'Shopping', note: 'Online shopping', amt: roundTo(R(80000, 300000), 5000)});
 
