@@ -317,21 +317,14 @@ def _money_value(num):
 
 
 def parse_payment(text):
-    """'Spending from GoPay: Rp10.000 sent to KOPI SENJA.' -> source GoPay, amount 10000, remarks 'KOPI SENJA'.
-    The Shortcut puts 'Spending from <app>:' in front of the notification's own text; the rest is read loosely."""
+    """'Spending from GoPay: Rp10.000 sent to KOPI SENJA.' -> source GoPay, amount 10000, remarks 'Rp10.000 sent to KOPI SENJA.'.
+    The Shortcut puts 'Spending from <app>:' in front of the notification's own text; the remarks are that text, whole."""
     raw = re.sub(r"\s+", " ", text).strip()
     m = re.match(r"^spending from\s+([^:]{1,30}):\s*(.*)$", raw, re.I)
     src, body = (m.group(1).strip(), m.group(2)) if m else ("", raw)
     a = re.search(r"(?:\bRp\.?|\bIDR)\s?(\d[\d.,]*)", body, re.I)
     amt = _money_value(a.group(1)) if a else None
-    note = ""
-    if a:
-        after, before = body[a.end():], body[:a.start()]
-        to = re.compile(r"\b(?:sent to|paid to|payment to|transferred to|to|at|ke|di)\s+(.+)$", re.I)
-        t = to.search(after) or to.search(before)
-        note = t.group(1) if t else after
-        note = re.sub(r"\s+(?:of|for|sebesar|senilai|(?:is |was )?successful|succeeded|berhasil)$", "", note.strip(" .,:;-!"), flags=re.I).strip(" .,:;-!")
-    return {"src": src[:30], "amt": amt or 0, "note": note[:60], "raw": raw[:500]}
+    return {"src": src[:30], "amt": amt or 0, "note": body.strip()[:200], "raw": raw[:500]}   # remarks: the whole notification text (user's choice)
 
 
 def inbox_receive(text):
@@ -360,7 +353,7 @@ def inbox_card(it):
     when = datetime.fromisoformat(it["at"])
     amount = outflow(it["amt"]) if it["amt"] else "No amount found (you will type it)"
     return (f"<b>{esc(it['src'] or 'Payment')}</b> · {fdate(it['date'])}, {when:%H:%M}\n<b>{amount}</b>\n"
-            f"Remarks: {esc(it['note'] or '(none)')}\n\n<i>{esc(it['raw'])}</i>")
+            f"Remarks: {esc(it['note'] or '(none)')}")
 
 
 def ui_inbox_new(it, count):
@@ -378,7 +371,7 @@ def ui_hold(page=0):
     rows = []
     for it in items[page * PAGE:(page + 1) * PAGE]:
         d = date.fromisoformat(it["date"])
-        label = f"{d.day} {d:%b} · {money(it['amt']) if it['amt'] else 'no amount'}" + (f" · {it['note'][:16]}" if it["note"] else "")
+        label = f"{d.day} {d:%b}, {datetime.fromisoformat(it['at']):%H:%M} · {money(it['amt']) if it['amt'] else 'no amount'}"
         rows.append([(label, f"hv:{it['id']}")])
     nav = ([("‹ Newer", f"h:{page - 1}")] if page > 0 else []) + ([("Older ›", f"h:{page + 1}")] if page < pages - 1 else [])
     if nav:
