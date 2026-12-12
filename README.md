@@ -259,6 +259,7 @@ Opening a website every time I buy a coffee is too much effort, so I added a pri
 - **View, edit and delete:** the daily budget is listed day by day with its total and whether it is under, near or over the daily cap. The date and free budgets are listed newest first. Delete always asks first.
 - **Private:** only the Telegram IDs on my allow-list get an answer, and Telegram's webhook secret is checked on every request.
 - **Shared categories:** the website and the bot read the same list, `static/categories.json`.
+- **Payments from my iPhone, on hold:** see the next section.
 
 Here is what happens when I send `25k coffee`:
 
@@ -311,6 +312,34 @@ flowchart TD
     classDef done fill:#e3f6e8,stroke:#2e9d4f,color:#222
     class QA,MENU,AS,BUD,CAT,DT,ASK,VIEW,LIST,ENT step
     class SAVED done
+```
+
+### Payments from my iPhone wait on hold
+
+I pay almost everything with the GoPay or Bank Jago app. An iPhone Shortcut runs on each payment notification and sends its text, for example `Spending from GoPay: Rp10.000 sent to KOPI SENJA.`, to `POST /api/inbox` with a secret key in the `X-Inbox-Key` header (the bot shows the set-up with `/shortcut`). The site reads the app, the amount (Indonesian `10.000,50` or English `10,000.50`) and the recipient, keeps the payment **on hold** and the bot messages me straight away:
+
+- **Add now:** choose the budget and the category; the date (the day of the payment), the amount and the remarks are filled in, and a last **Check and save** screen lets me change any of them.
+- **Later:** it stays on hold. The menu shows **On hold (n)** (also `/onhold`) until the list is empty, so a busy day can be cleared in the evening. Typing spending by hand works as before.
+- **Not spending:** for top-ups and transfers between my own accounts; it asks first and adds nothing.
+
+On-hold payments are stored apart from the finance data (in the bot's `bot_pending` table), so a new payment never changes the data revision or interrupts an open website tab. The same notification sent twice within a minute counts once, and a double tap on Save cannot add a payment twice.
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant SC as iPhone Shortcut
+    participant S as Server on Vercel
+    participant DB as Supabase
+    participant TG as Telegram bot
+
+    Me->>Me: Pay with GoPay or Jago
+    SC->>S: POST /api/inbox with the notification text and the key
+    S->>S: Check the key, read app, amount and recipient
+    S->>DB: Add to the on-hold list
+    S->>TG: New payment, with Add now, Later and Not spending
+    TG-->>Me: Message
+    Me->>TG: Add now, budget, category, Save
+    TG->>DB: Add the expense, remove it from on hold
 ```
 
 ### How the finance summary picture gets to Telegram

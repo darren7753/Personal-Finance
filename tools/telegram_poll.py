@@ -27,6 +27,8 @@ def main():
         bot.api("setMyCommands", commands=[
             {"command": "menu", "description": "Show the main menu"},
             {"command": "summary", "description": "Send the finance summary picture"},
+            {"command": "onhold", "description": "Payments from your iPhone waiting to be added"},
+            {"command": "shortcut", "description": "How to set up the iPhone Shortcut"},
             {"command": "cancel", "description": "Cancel what you are doing"},
             {"command": "help", "description": "How to use this bot"},
         ])
