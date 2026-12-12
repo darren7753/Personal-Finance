@@ -183,15 +183,14 @@ function decorate(entering) {
   centerTab();
 }
 
-// every pill in the Account column of "Moved to and from cash saving" gets the width of the widest one (at least the 79 px logo chip),
-// so logos and category names line up; measured after wrapTables, which can switch the table to smaller text
+// every pill in a table cell gets one width and height across the whole page (the widest pill shown, at least the 79 px logo chip),
+// so category names and logos line up, also between tables such as the days of Daily spending; measured after wrapTables, which
+// can switch a table to smaller text. Pills in hidden tables measure 0 and do not count.
 function equalChips() {
-  document.querySelectorAll('table.acct').forEach(t => {
-    const chips = [...t.querySelectorAll('.cchip.acct')]; if (!chips.length) return;
-    chips.forEach(c => { c.style.width = ''; });
-    const w = Math.max(79, ...chips.map(c => Math.ceil(c.getBoundingClientRect().width)));
-    chips.forEach(c => { c.style.width = w + 'px'; });
-  });
+  const chips = [...document.querySelectorAll('td .cchip')]; if (!chips.length) return;
+  chips.forEach(c => { c.style.width = ''; });
+  const w = Math.max(79, ...chips.map(c => Math.ceil(c.getBoundingClientRect().width)));
+  chips.forEach(c => { c.style.width = w + 'px'; });
 }
 if (document.fonts) document.fonts.ready.then(() => equalChips());   // Nunito can arrive after the first render
 
@@ -822,7 +821,7 @@ function transferList() {
   return `<h2>Moved to and from cash saving <span class="s">Investments, sales, other income and other spending, also shown on the Spending page</span></h2>
   <div class="card"><table class="acct">
     <tr><th>Date</th><th>Account</th><th>Remarks</th><th class="r">Amount</th><th></th></tr>
-    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip acct ${t.type === 'expense' || t.type === 'income' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : t.type === 'income' ? catLabel('Other income') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
+    ${list.map(t => `<tr><td>${fmtDate(t.date)}</td><td><span class="cchip ${t.type === 'expense' || t.type === 'income' ? '' : 'logochip'}">${t.type === 'gold' ? '<img src="/static/logos/treasury.png" alt="Treasury">' : t.type === 'expense' ? catLabel(t.cat || 'Other') : t.type === 'income' ? catLabel('Other income') : '<img src="/static/logos/stockbit.svg" alt="Stockbit">'}</span></td><td>${esc(t.note || '—')}</td><td class="r ${t.back ? 'pos' : 'neg'}"><b>${t.back ? '+' : '−'}${rp(t.amount)}</b></td>
       <td class="r"><button class="ib del" data-tip="Delete" aria-label="Delete" onclick="delTransfer('${t.id}')">${icon('trash', 'regular', 18)}</button></td></tr>`).join('')}
     ${list.length ? '' : '<tr><td colspan="5" class="s" style="text-align:center;padding:22px">Nothing moved yet. Top up your stocks, buy or sell gold, add other income, and it will show here.</td></tr>'}
   </table></div>`;
@@ -1205,7 +1204,7 @@ function toggleDay(d) {
   const el = document.querySelector(`.day[data-day="${d}"]`), e = E('daily'), list = e.spends.map((x, i) => ({x, i})).filter(r => r.x.date === d);
   if (el && list.length) {   // redraw only this day, then give its new rows the same finishing touches a full redraw would
     const t = document.createElement('template'); t.innerHTML = dayBlock(d, list, e.cap || 60000).trim(); el.replaceWith(t.content.firstElementChild);
-    enhanceDates(); enhanceSelects(); wrapTables(); applyHide();
+    enhanceDates(); enhanceSelects(); wrapTables(); equalChips(); applyHide();
   } else render();
   justOpened = null;
 }
