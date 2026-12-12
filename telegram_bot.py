@@ -232,11 +232,186 @@ def pend_set(chat, p):
     f.write_text(json.dumps(allp), encoding="utf-8")
 
 
+# ---------- on hold: payments the iPhone Shortcut sends to POST /api/inbox, waiting to be added ----------
+# They are kept in the bot_pending table as one row named "inbox" (real chat IDs are numbers, so it never clashes),
+# not in the app state, so a new payment never bumps `_rev` or shows the website's "changed elsewhere" dialog.
+INBOX_ROW = "inbox"
+DEDUPE_SECONDS = 60          # the same notification text twice within a minute is one payment
+_inbox_lock = threading.Lock()
+SITE_URL = os.environ.get("PUBLIC_URL") or (
+    "https://" + os.environ["VERCEL_PROJECT_PRODUCTION_URL"] if os.environ.get("VERCEL_PROJECT_PRODUCTION_URL") else "https://darrens-finance.vercel.app")
+
+
+def inbox_key():
+    """The key the Shortcut sends in the X-Inbox-Key header; derived from the token, like the webhook secret (the bot shows it with /shortcut)."""
+    return hashlib.sha256(("inbox:" + _cfg["token"]).encode()).hexdigest()[:32]
+
+
+def inbox_verify(key):
+    return enabled() and hmac.compare_digest((key or "").encode(), inbox_key().encode())
+
+
+def _inbox_change(fn):
+    """Read, change and write the on-hold list in one go; in the database the row is locked, so two payments at once never lose one."""
+    if _cfg["db"]:
+        from psycopg.types.json import Jsonb
+
+        with _cfg["db"]() as conn:
+            conn.execute("insert into bot_pending (chat_id, data) values (%s, %s) on conflict (chat_id) do nothing", [INBOX_ROW, Jsonb([])])
+            items = conn.execute("select data from bot_pending where chat_id = %s for update", [INBOX_ROW]).fetchone()[0] or []
+            result = fn(items)
+            conn.execute("update bot_pending set data = %s, updated_at = now() where chat_id = %s", [Jsonb(items), INBOX_ROW])
+        return result
+    with _inbox_lock:
+        f = _pend_file()
+        allp = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        items = allp.get(INBOX_ROW) or []
+        result = fn(items)
+        allp[INBOX_ROW] = items
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps(allp), encoding="utf-8")
+        return result
+
+
+def inbox_items():
+    if _cfg["db"]:
+        with _cfg["db"]() as conn:
+            row = conn.execute("select data from bot_pending where chat_id = %s", [INBOX_ROW]).fetchone()
+        return (row[0] if row else None) or []
+    f = _pend_file()
+    return (json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}).get(INBOX_ROW) or []
+
+
+def inbox_get(iid):
+    for it in inbox_items():
+        if it["id"] == iid:
+            return it
+    raise BotError("That payment is no longer on hold: it was already added or removed.")
+
+
+def inbox_take(iid):
+    """Remove one payment from the list and return it (None if it is already gone)."""
+    def fn(items):
+        for i, it in enumerate(items):
+            if it["id"] == iid:
+                return items.pop(i)
+        return None
+    return _inbox_change(fn)
+
+
+def _money_value(num):
+    """'10.000' or '10.000,50' (Indonesian) and '10,000' or '10,000.50' (English) -> whole rupiah, or None."""
+    num = num.rstrip(".,")
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?", num):
+        whole, _, dec = num.partition(",")
+        whole = whole.replace(".", "")
+    elif re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}", num):
+        whole, _, dec = num.partition(".")
+        whole = whole.replace(",", "")
+    else:
+        return None
+    from decimal import ROUND_HALF_UP, Decimal
+
+    v = int(Decimal(f"{whole}.{dec or 0}").quantize(Decimal(1), ROUND_HALF_UP))
+    return v if 0 < v < 10**10 else None
+
+
+def parse_payment(text):
+    """'Spending from GoPay: Rp10.000 sent to KOPI SENJA.' -> source GoPay, amount 10000, remarks 'KOPI SENJA'.
+    The Shortcut puts 'Spending from <app>:' in front of the notification's own text; the rest is read loosely."""
+    raw = re.sub(r"\s+", " ", text).strip()
+    m = re.match(r"^spending from\s+([^:]{1,30}):\s*(.*)$", raw, re.I)
+    src, body = (m.group(1).strip(), m.group(2)) if m else ("", raw)
+    a = re.search(r"(?:\bRp\.?|\bIDR)\s?(\d[\d.,]*)", body, re.I)
+    amt = _money_value(a.group(1)) if a else None
+    note = ""
+    if a:
+        after, before = body[a.end():], body[:a.start()]
+        to = re.compile(r"\b(?:sent to|paid to|payment to|transferred to|to|at|ke|di)\s+(.+)$", re.I)
+        t = to.search(after) or to.search(before)
+        note = t.group(1) if t else after
+        note = re.sub(r"\s+(?:of|for|sebesar|senilai|(?:is |was )?successful|succeeded|berhasil)$", "", note.strip(" .,:;-!"), flags=re.I).strip(" .,:;-!")
+    return {"src": src[:30], "amt": amt or 0, "note": note[:60], "raw": raw[:500]}
+
+
+def inbox_receive(text):
+    """Called by POST /api/inbox: keep the payment on hold and tell every allowed chat about it."""
+    p = parse_payment(text)
+    now = datetime.now(WIB)
+
+    def fn(items):
+        for it in items:   # the same notification sent twice in a row
+            if it["raw"] == p["raw"] and (now - datetime.fromisoformat(it["at"])).total_seconds() < DEDUPE_SECONDS:
+                return it, False, len(items)
+        it = {"id": os.urandom(4).hex(), "at": now.isoformat(timespec="seconds"), "date": now.date().isoformat(), **p}
+        items.append(it)
+        return it, True, len(items)
+
+    it, new, count = _inbox_change(fn)
+    if new:
+        for chat in _cfg["allowed"]:
+            text_, rows = ui_inbox_new(it, count)
+            api("sendMessage", chat_id=chat, text=text_, parse_mode="HTML", reply_markup=_markup(rows), disable_web_page_preview=True)
+    return {"ok": True, "new": new, "source": it["src"], "amount": it["amt"], "remarks": it["note"], "on_hold": count,
+            "message": (f"{money(it['amt'])}" if it["amt"] else "No amount found") + (f" · {it['note']}" if it["note"] else "") + " is on hold"}
+
+
+def inbox_card(it):
+    when = datetime.fromisoformat(it["at"])
+    amount = outflow(it["amt"]) if it["amt"] else "No amount found (you will type it)"
+    return (f"<b>{esc(it['src'] or 'Payment')}</b> · {fdate(it['date'])}, {when:%H:%M}\n<b>{amount}</b>\n"
+            f"Remarks: {esc(it['note'] or '(none)')}\n\n<i>{esc(it['raw'])}</i>")
+
+
+def ui_inbox_new(it, count):
+    more = f"\n\nOn hold now: {count} payments." if count > 1 else ""
+    return (f"<b>New payment</b>\n{inbox_card(it)}{more}",
+            [[("Add now", f"ia:{it['id']}"), ("Later", f"il:{it['id']}")], [("Not spending", f"ix:{it['id']}")]])
+
+
+def ui_hold(page=0):
+    items = sorted(inbox_items(), key=lambda it: it["at"], reverse=True)
+    if not items:
+        return "<b>On hold</b>\nNothing is waiting. Payments your iPhone sends show up here until you add them.", [[("Menu", "m")]]
+    pages = -(-len(items) // PAGE)
+    page = min(max(page, 0), pages - 1)
+    rows = []
+    for it in items[page * PAGE:(page + 1) * PAGE]:
+        d = date.fromisoformat(it["date"])
+        label = f"{d.day} {d:%b} · {money(it['amt']) if it['amt'] else 'no amount'}" + (f" · {it['note'][:16]}" if it["note"] else "")
+        rows.append([(label, f"hv:{it['id']}")])
+    nav = ([("‹ Newer", f"h:{page - 1}")] if page > 0 else []) + ([("Older ›", f"h:{page + 1}")] if page < pages - 1 else [])
+    if nav:
+        rows.append(nav)
+    rows.append([("Menu", "m")])
+    total = sum(it["amt"] for it in items)
+    return (f"<b>On hold</b> · {len(items)} {'payment' if len(items) == 1 else 'payments'}, {money(total)}\n"
+            "Tap one to add it to a budget, or to remove it if it was not spending."), rows
+
+
+def ui_hold_item(it):
+    return inbox_card(it), [[("Add now", f"ia:{it['id']}"), ("Not spending", f"ix:{it['id']}")], [("Back to on hold", "h"), ("Menu", "m")]]
+
+
+def ui_confirm(s, p):
+    """Last step when adding a payment from on hold: everything is filled in, change any part or save."""
+    e = latest(s)["env"][p["key"]]
+    text = (f"<b>Check and save</b>\n{esc(e['name'])} · {esc(p['cat'])}\n{fdate(p['date'])}\n"
+            f"{outflow(p['amt']) if p.get('amt') else 'Amount: not set yet'}\nRemarks: {esc(p.get('note') or '(none)')}")
+    rows = [[("Save", "is")]] if p.get("amt") else []
+    rows += [[("Change amount", "ie:a"), ("Change remarks", "ie:n")], [("Change category", "ie:c"), ("Change date", "ie:d")], [("Cancel", "m")]]
+    return text, rows
+
+
 # ---------- screens: each returns (text, button rows) ----------
 def ui_menu(s, note=""):
     c = latest(s)
     text = (note + "\n\n" if note else "") + f"<b>Darren's Finance</b>\nCycle: {esc(c['label'])}\nWhat do you want to do?"
-    return text, [[("Add spending", "a")], [("View, edit or delete", "l")], [("Finance summary", "s")]]
+    rows = [[("Add spending", "a")], [("View, edit or delete", "l")], [("Finance summary", "s")]]
+    n = len(inbox_items())
+    if n:
+        rows.insert(0, [(f"On hold ({n})", "h")])
+    return text, rows
 
 
 def ui_budgets(s, action, title):
@@ -256,14 +431,19 @@ def ui_cats(prefix, suffix, title, back, selected=None):
     return title, rows
 
 
-def ui_dates(ctx, title, back):
+def ui_dates(ctx, title, back, paid=None):
+    """`paid`: the day a payment from on hold was made; offered first when it is not today or yesterday."""
     t = date.fromisoformat(today())
     y = t - timedelta(days=1)
-    return title, [
+    rows = [
         [(f"Today, {t.day} {t:%b}", f"dp:{t}:{ctx}"), (f"Yesterday, {y.day} {y:%b}", f"dp:{y}:{ctx}")],
         [("Pick another date", f"cm:{t:%Y-%m}:{ctx}")],
         [("Cancel", back)],
     ]
+    if paid and paid not in (t.isoformat(), y.isoformat()):
+        d = date.fromisoformat(paid)
+        rows.insert(0, [(f"Payment day, {d:%a} {d.day} {d:%b}", f"dp:{paid}:{ctx}")])
+    return title, rows
 
 
 def ui_calendar(ym, ctx, back, mark=None):
@@ -444,7 +624,11 @@ def ask_text(chat, mid, p, prompt):
 
 
 def after_date(chat, p):
-    """The add flow has its date. If the amount is already known (quick add) it saves now, otherwise it asks for it."""
+    """The add flow has its date. A payment from on hold goes to the check screen; if the amount is already known
+    (quick add) it saves now, otherwise it asks for it."""
+    if p.get("inbox"):
+        pend_set(chat, p)
+        return ui_confirm(_cfg["load"](), p)
     if p.get("amt"):
         return save_new(chat, p)
     p["await"] = "amt_note"
@@ -474,19 +658,25 @@ def on_callback(chat, mid, data):
         return ui_budgets(s, "ab", "<b>Add spending</b>\nWhich budget?")
     if op == "ab":  # budget chosen -> category (keeps an amount from a quick add)
         p = pend_get(chat) or {}
-        pend_set(chat, {"mode": "add", "key": a[1], "amt": p.get("amt") if p.get("mode") == "add" else None,
-                        "note": p.get("note", "") if p.get("mode") == "add" else ""})
+        keep = p if p.get("mode") == "add" else {}
+        pend_set(chat, {"mode": "add", "key": a[1], "amt": keep.get("amt"), "note": keep.get("note", ""),
+                        "inbox": keep.get("inbox"), "paid": keep.get("paid")})
         return ui_cats("ac", "", f"<b>{esc(latest(s)['env'][a[1]]['name'])}</b>\nChoose a category.", "m")
     if op == "ac":  # category chosen -> date
         p = pend_get(chat)
         if not p or p.get("mode") != "add":
             raise BotError("That step has expired. Start again.")
         p["cat"] = cat_sorted()[int(a[1])]
+        if p.get("inbox"):
+            p["date"] = p.get("date") or p.get("paid") or today()
+            pend_set(chat, p)
+            return ui_confirm(s, p)
         pend_set(chat, p)
         return ui_dates("a", f"<b>{esc(p['cat'])}</b>\nWhich date?", "m")
     if op == "cm":  # calendar month; a[2:] is the context
         ctx = ":".join(a[2:])
-        return ui_calendar(a[1], ctx, "m" if ctx == "a" else f"ev:{ctx}")
+        back = ("ic" if (pend_get(chat) or {}).get("inbox") else "m") if ctx == "a" else f"ev:{ctx}"
+        return ui_calendar(a[1], ctx, back)
     if op == "dp":  # a date was picked
         iso, ctx = a[1], ":".join(a[2:])
         if ctx == "a":
@@ -497,6 +687,61 @@ def on_callback(chat, mid, data):
             return after_date(chat, p)
         key, idx, h = ctx.split(":")
         return edit_entry(key, int(idx), h, date=iso)
+    if op == "h":   # on hold list
+        return ui_hold(int(a[1]) if len(a) > 1 else 0)
+    if op == "hv":  # one payment on hold
+        return ui_hold_item(inbox_get(a[1]))
+    if op == "il":  # later: it simply stays on hold
+        it = inbox_get(a[1])
+        n = len(inbox_items())
+        return (f"<b>Kept on hold</b>\n{inbox_card(it)}\n\nAdd it whenever you like from <b>On hold</b> in the menu.",
+                [[(f"On hold ({n})", "h"), ("Menu", "m")]])
+    if op == "ix":  # not spending: ask first, a removed payment is gone
+        it = inbox_get(a[1])
+        return (f"<b>Remove this payment?</b>\n{inbox_card(it)}\n\nIt is not added to any budget. Use this for top-ups and "
+                "transfers between your own accounts.", [[("Remove", f"iy:{it['id']}"), ("Back", f"hv:{it['id']}")]])
+    if op == "iy":
+        inbox_take(a[1])
+        text, rows = ui_hold() if inbox_items() else ui_menu(s)
+        return "<b>Removed.</b>\n\n" + text, rows
+    if op == "ia":  # add a payment from on hold: budget, category, then the check screen
+        it = inbox_get(a[1])
+        pend_set(chat, {"mode": "add", "inbox": it["id"], "amt": it["amt"] or None, "note": it["note"], "paid": it["date"]})
+        head = f"<b>Add {outflow(it['amt']) if it['amt'] else 'payment'}</b>" + (f" · {esc(it['note'])}" if it["note"] else "")
+        return ui_budgets(s, "ab", head + (f"\nPaid with {esc(it['src'])}." if it["src"] else "") + "\nWhich budget?")
+    if op in ("ic", "ie", "is"):   # the check screen and its buttons
+        p = pend_get(chat)
+        if not p or p.get("mode") != "add" or not p.get("inbox") or not p.get("cat"):
+            raise BotError("That step has expired. Open On hold and start again.")
+        p.pop("await", None)
+        if op == "ic":
+            pend_set(chat, p)
+            return ui_confirm(s, p)
+        if op == "is":
+            it = inbox_take(p["inbox"])   # taken first, so a double tap cannot add it twice
+            if it is None:
+                pend_set(chat, None)
+                raise BotError("That payment is no longer on hold: it was already added or removed.")
+            try:
+                text, rows = save_new(chat, p)
+            except Exception:
+                _inbox_change(lambda items: items.append(it))   # not saved: keep it on hold
+                raise
+            n = len(inbox_items())
+            return text, ([[(f"On hold ({n})", "h")]] if n else []) + rows
+        field = a[1]
+        if field == "c":
+            p["date"] = p.get("date") or p.get("paid")
+            pend_set(chat, p)
+            return ui_cats("ac", "", "Choose a new category.", "ic", selected=p["cat"])
+        if field == "d":
+            pend_set(chat, p)
+            return ui_dates("a", f"Choose a new date (now: {fdate(p['date'])}).", "ic", paid=p.get("paid"))
+        p["await"] = "add_amt" if field == "a" else "add_note"
+        pend_set(chat, p)
+        if field == "a":
+            return ("Send the amount" + (f" (now: {money(p['amt'])})." if p.get("amt") else ".")), [[("Back", "ic")]]
+        return "Send the remarks (now: " + esc(p.get("note") or "none") + "). Send a dash (-) to clear them.", [[("Back", "ic")]]
     if op == "l":   # list: l (choose budget) or l:key[:page]
         if len(a) == 1:
             return ui_budgets(s, "l", "<b>View, edit or delete</b>\nWhich budget?")
@@ -553,6 +798,17 @@ def on_text(chat, text):
     if cmd == "/summary":
         send_summary(chat)
         return None
+    if cmd == "/onhold":
+        return ui_hold()
+    if cmd == "/shortcut":
+        return (
+            "<b>iPhone Shortcut set-up</b>\nAdd a <b>Get Contents of URL</b> action at the end of your Shortcut:\n\n"
+            f"URL: <code>{SITE_URL}/api/inbox</code>\nMethod: <code>POST</code>\n"
+            f"Headers: <code>X-Inbox-Key</code> = <code>{inbox_key()}</code>\n"
+            "Request Body: JSON, one text field <code>text</code> = the notification text\n\n"
+            "Keep the key private: anyone with it can put payments on hold (nothing more).",
+            [[("Menu", "m")]],
+        )
     if cmd == "/cancel":
         pend_set(chat, None)
         return ui_menu(s, "Cancelled.")
@@ -560,7 +816,9 @@ def on_text(chat, text):
         return (
             "<b>How to use this bot</b>\nTap <b>Add spending</b> and follow the buttons: budget, category, date, then the amount.\n\n"
             "Shortcut: just send an amount and remarks, like <code>25000 lunch</code> or <code>25k coffee</code>, "
-            "and I will ask for the budget, category and date.\n\n/menu shows the main menu and /cancel stops what you are doing.",
+            "and I will ask for the budget, category and date.\n\n"
+            "Payments your iPhone sends wait in <b>On hold</b> until you add them (/onhold). /shortcut shows the iPhone set-up.\n\n"
+            "/menu shows the main menu and /cancel stops what you are doing.",
             [[("Menu", "m")]],
         )
     p = pend_get(chat)
@@ -570,6 +828,17 @@ def on_text(chat, text):
             return "I could not find an amount. Send it like this: <code>25000 lunch</code>", [[("Cancel", "m")]]
         p["amt"], p["note"] = r
         return save_new(chat, p)
+    if p and p.get("await") in ("add_amt", "add_note"):
+        if p["await"] == "add_amt":
+            r = parse_amount(t)
+            if not r:
+                return "I could not read that amount. Send just a number, like <code>25000</code>.", [[("Back", "ic")]]
+            p["amt"] = r[0]
+        else:
+            p["note"] = "" if t == "-" else t
+        p.pop("await")
+        pend_set(chat, p)
+        return ui_confirm(s, p)
     if p and p.get("await") == "edit_amt":
         r = parse_amount(t)
         if not r:

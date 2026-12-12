@@ -70,7 +70,7 @@ if GOOGLE_ENABLED:
 
 @app.before_request
 def require_login():
-    if request.endpoint in ("static", "login", "auth_google", "auth_callback", "guest", "telegram_webhook"):  # the webhook checks Telegram's secret header itself
+    if request.endpoint in ("static", "login", "auth_google", "auth_callback", "guest", "telegram_webhook", "inbox"):  # the webhook and the inbox check their own secret
         return None
     if not SITE_PASSWORD and not GOOGLE_ENABLED:
         if ON_VERCEL:  # never serve finance data publicly without a login
@@ -473,6 +473,29 @@ def telegram_webhook():
     except Exception:
         app.logger.exception("telegram update failed")
     return "", 200  # always 200, otherwise Telegram keeps resending the same update
+
+
+@app.post("/api/inbox")
+def inbox():
+    """The iPhone Shortcut sends each payment notification here (JSON {"text": ...}). It needs the X-Inbox-Key header
+    (the bot shows it with /shortcut). The payment is kept on hold and the bot messages the allowed Telegram users."""
+    if not telegram_bot.inbox_verify(request.headers.get("X-Inbox-Key", "")):
+        return jsonify(error="wrong or missing key"), 403
+    if (request.content_length or 0) > 8000:
+        return jsonify(error="too long"), 413
+    body = request.get_json(silent=True)
+    text = body.get("text") if isinstance(body, dict) else None
+    if text is None:
+        text = request.form.get("text") or request.get_data(as_text=True)
+    text = str(text or "").strip()[:1000]
+    if not text:
+        return jsonify(error="no text"), 400
+    try:
+        with shared_db():
+            return jsonify(telegram_bot.inbox_receive(text))
+    except Exception:
+        app.logger.exception("inbox failed")
+        return jsonify(error="could not save"), 500
 
 
 if __name__ == "__main__":
