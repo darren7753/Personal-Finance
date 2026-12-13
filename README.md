@@ -255,6 +255,7 @@ Opening a website every time I buy a coffee is too much effort, so I added a pri
 
 - **Quick add:** send a message that starts with the amount, such as `25000 lunch`, `25k coffee` or `1.5jt rent`. The bot then asks for the budget, the category and the date with buttons. The `k`, `rb` and `jt` suffixes mean thousand, thousand and million.
 - **Guided add:** `/menu` shows **Add spending**, **View, edit or delete** and **Finance summary**, plus **On hold (n)** when payments from my iPhone are waiting.
+- **What is left:** every budget shows what I spent, out of how much, and what is left (or how far over). The Daily budget also shows the days so far, the budget so far (cap × days) and the actual spend so far, like the website.
 - **Finance summary:** the bot sends me a picture of my Dashboard diagram with the time it was taken, plus a **Full size file** button because Telegram shrinks photos (see the last diagram below).
 - **View, edit and delete:** the daily budget is listed day by day with its total and whether it is under, near or over the daily cap. The date and free budgets are listed newest first. Delete always asks first.
 - **Private:** only the Telegram IDs on my allow-list get an answer, and Telegram's webhook secret is checked on every request.
@@ -316,7 +317,7 @@ flowchart TD
 
 ### Payments from my iPhone wait on hold
 
-I pay almost everything with the GoPay or Bank Jago app. An iPhone Shortcut automation runs on each GoPay notification (Bank Jago comes later). It only goes on when the notification title says the transfer or payment was successful, so top-ups and promotions are never sent. It sends the notification text, for example `Spending from GoPay: Rp10.000 sent to KOPI SENJA.`, to `POST /api/inbox` with a secret key in the `X-Inbox-Key` header (the bot shows the set-up with `/shortcut`). The site reads the app and the amount (Indonesian `10.000,50` or English `10,000.50`), keeps the notification text as the remarks, puts the payment **on hold** and has the bot message me straight away:
+I pay almost everything with the GoPay or Bank Jago app. An iPhone Shortcut automation runs on each GoPay notification (Bank Jago comes later). It only goes on when the notification title says the transfer or payment was successful, so top-ups and promotions are never sent. It sends the notification text, for example `Spending from GoPay: Rp10.000 sent to KOPI SENJA.`, to `POST /api/inbox` with a secret key in the `X-Inbox-Key` header (the bot shows the set-up with `/shortcut`). The site reads the app and the amount (Indonesian `10.000,50` or English `10,000.50`), keeps only the notification body as the remarks (no `Spending from GoPay:` prefix), puts the payment **on hold** and has the bot message me straight away:
 
 - **Add now:** choose the budget and the category; the date (the day of the payment), the amount and the remarks are filled in, and a last **Check and save** screen lets me change any of them.
 - **Later:** it stays on hold. The menu shows **On hold (n)** (also `/onhold`) until the list is empty, so a busy day can be cleared in the evening. Typing spending by hand works as before.
