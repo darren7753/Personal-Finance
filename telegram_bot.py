@@ -187,11 +187,44 @@ def cat_sorted():
     return sorted(_cfg["cats"], key=lambda n: (n == "Other", n.lower()))
 
 
+def left_text(spent, budget):
+    """What is still left of a budget, or how far over it is."""
+    return f"{money(budget - spent)} left" if spent <= budget else f"{money(spent - budget)} over"
+
+
+def spent_line(e):
+    """'Spent: X of Y · Z left' for a budget with a limit (not the Free budget)."""
+    spent = sum(x["amt"] for x in e["spends"])
+    return f"Spent: {money(spent)} of {money(e['amount'])} · {left_text(spent, e['amount'])}"
+
+
 def day_status(e, d):
     cap = e.get("cap") or 60000
     tot = sum(x["amt"] for x in e["spends"] if x["date"] == d)
     word = "over the cap" if tot > cap else "near the cap" if tot >= cap * WARN_AT else "under the cap"
-    return f"{fdate(d)}: {money(tot)} of the {money(cap)} cap ({word})"
+    return f"{fdate(d)}: {money(tot)} of the {money(cap)} cap, {left_text(tot, cap)} ({word})"
+
+
+def days_passed(s, c, e):
+    """Same as the website: days from payday up to today (an older cycle ends the day before the next payday), days with
+    no spending included; entries dated outside that range stretch it. Returns (first day, number of days)."""
+    later = sorted(x["payday"] for x in s["cycles"] if x["payday"] > c["payday"])
+    end = today() if not later else min(today(), (date.fromisoformat(later[0]) - timedelta(days=1)).isoformat())
+    start = c["payday"]
+    for x in e["spends"]:
+        start, end = min(start, x["date"]), max(end, x["date"])
+    n = 0 if end < start else (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+    return start, n
+
+
+def so_far(s, c, e):
+    """Daily budget: budget so far (cap x days so far) against the actual spend so far, as on the website."""
+    cap = e.get("cap") or 60000
+    start, n = days_passed(s, c, e)
+    budget, spent = cap * n, sum(x["amt"] for x in e["spends"])
+    diff = f"{money(budget - spent)} under" if spent <= budget else f"{money(spent - budget)} over"
+    return (f"Days so far: {n}" + (f" (since {fdate(start)})" if n else "") + "\n"
+            f"Budget so far: {money(budget)}\nActual spend so far: {money(spent)} ({diff})")
 
 
 # ---------- pending conversations (kept in the database, because Vercel keeps no memory between calls) ----------
@@ -318,10 +351,13 @@ def _money_value(num):
 
 def parse_payment(text):
     """'Spending from GoPay: Rp10.000 sent to KOPI SENJA.' -> source GoPay, amount 10000, remarks 'Rp10.000 sent to KOPI SENJA.'.
-    The Shortcut puts 'Spending from <app>:' in front of the notification's own text; the remarks are that text, whole."""
+    The Shortcut puts 'Spending from <app>:' in front of the notification's own text; the remarks are only that body, whole."""
     raw = re.sub(r"\s+", " ", text).strip()
-    m = re.match(r"^spending from\s+([^:]{1,30}):\s*(.*)$", raw, re.I)
-    src, body = (m.group(1).strip(), m.group(2)) if m else ("", raw)
+    src, body = "", raw
+    # take off every 'Spending from <app>:' / 'from <app>:' in front (the Shortcut's text has arrived as 'from GoPay: ...' too),
+    # so the remarks are only the notification body
+    while (m := re.match(r"^(?:spending\s+)?from\s+([^:]{1,30}):\s*(.*)$", body, re.I)):
+        src, body = src or m.group(1).strip(), m.group(2)
     a = re.search(r"(?:\bRp\.?|\bIDR)\s?(\d[\d.,]*)", body, re.I)
     amt = _money_value(a.group(1)) if a else None
     return {"src": src[:30], "amt": amt or 0, "note": body.strip()[:200], "raw": raw[:500]}   # remarks: the whole notification text (user's choice)
@@ -475,7 +511,7 @@ def ui_days(s, page=0):
     days = sorted(by, reverse=True)
     pages = max(1, -(-len(days) // PAGE))
     page = min(max(page, 0), pages - 1)
-    head = f"<b>{esc(e['name'])}</b> · {esc(c['label'])}\nSpent: {money(sum(by.values()))} of {money(e['amount'])}\n"
+    head = f"<b>{esc(e['name'])}</b> · {esc(c['label'])}\n{spent_line(e)}\n\n{so_far(s, c, e)}\n\n"
     head += day_status(e, today()) + "\n"
     head += "\nTap a day to see, edit or delete its entries." if days else "\nNo entries yet."
     rows = []
@@ -518,7 +554,7 @@ def ui_list(s, key, page=0):
     items = sorted(enumerate(e["spends"]), key=lambda t: (t[1]["date"], t[0]), reverse=True)
     spent = sum(x["amt"] for x in e["spends"])
     head = f"<b>{esc(e['name'])}</b> · {esc(c['label'])}\n"
-    head += f"Spent: {money(spent)}" + (f" of {money(e['amount'])}" if key != "free" else "") + "\n"
+    head += (f"Spent: {money(spent)}" if key == "free" else spent_line(e)) + "\n"
     if key == "daily":
         head += day_status(e, today()) + "\n"
     pages = max(1, -(-len(items) // PAGE))
@@ -560,8 +596,9 @@ def ui_saved(s, p, e):
         f"<b>Saved</b>\n{esc(e['name'])} · {esc(p['cat'])}\n{fdate(p['date'])}\n"
         f"{outflow(p['amt'])}" + (f" · {esc(p['note'])}" if p.get("note") else "")
     )
+    text += "\n\n" + (f"Spent: {money(sum(x['amt'] for x in e['spends']))}" if p["key"] == "free" else spent_line(e))
     if p["key"] == "daily":
-        text += "\n\n" + day_status(e, p["date"])
+        text += "\n" + day_status(e, p["date"])
     return text, [[("Add another", "a"), (f"View {e['name']}", f"l:{p['key']}")], [("Menu", "m")]]
 
 
