@@ -1,8 +1,79 @@
+<div align="center">
+
+<img src="static/favicon.svg" width="76" alt="">
+
 # darren's finance
 
-A personal finance tracker that I built for myself, and for my partner, to see where our money goes each month and how our wealth is growing.
+**A personal finance app built around one rule: every salary is split the same way, every month.**
 
-**Live site:** https://darrens-finance.vercel.app (the real data is private, but you can click **Try the demo** on the login page to explore it with random data)
+I built it from scratch for myself and my partner: a website for the full picture,<br>
+and a Telegram bot that logs a coffee in a few taps.
+
+[**Try the live demo**](https://darrens-finance.vercel.app) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [The Telegram bot](#the-telegram-bot-in-action) &nbsp;·&nbsp; [How it works](#the-big-picture)
+
+![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-backend-000000?logo=flask&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-no%20framework-F7DF1E?logo=javascript&logoColor=black)
+![Chart.js](https://img.shields.io/badge/Chart.js-charts-FF6384?logo=chartdotjs&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-hosting-000000?logo=vercel&logoColor=white)
+![Telegram](https://img.shields.io/badge/Telegram-bot-26A5E4?logo=telegram&logoColor=white)
+
+</div>
+
+<img src="docs/media/hero.webp" alt="The Dashboard in a browser, the same app on a phone, and the Telegram bot sending a finance summary">
+
+<sub>Every picture and animation in this README uses the demo's random data. The real data is private. On the <a href="https://darrens-finance.vercel.app">live site</a>, click <b>Try the demo</b> to explore it yourself.</sub>
+
+## See it in action
+
+<img src="docs/media/tour.webp" alt="A tour of the website: the Dashboard diagram builds itself, the spending charts, the Wealth page with stocks and gold, the Spending page, and the privacy eye hiding every number">
+
+### A closer look
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="docs/media/dashboard.webp" alt="The salary flow diagram"><br><b>Where the salary goes</b><br><sub>One salary branches into cash saving, fixed expenses and three budgets. The corner button copies it as a picture</sub></td>
+<td width="50%" align="center"><img src="docs/media/charts.webp" alt="Spending breakdown: donut by category and stacked daily trend"><br><b>Spending breakdown</b><br><sub>A donut by category and a daily trend, for any mix of budgets (here the Daily budget, with its cap)</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/media/wealth-stocks.webp" alt="Wealth page, Stocks tab"><br><b>Stocks</b><br><sub>Live prices, profit and loss, top up, sell and withdraw, with Stockbit's exact maths</sub></td>
+<td width="50%" align="center"><img src="docs/media/wealth-gold.webp" alt="Wealth page, Gold tab"><br><b>Gold</b><br><sub>Treasury's live price per gram, grams held, buy and sell</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/media/wealth-cash.webp" alt="Wealth page, Cash saving tab"><br><b>Cash saving</b><br><sub>Everything that moved in and out this cycle, plus other income</sub></td>
+<td width="50%" align="center"><img src="docs/media/spending.webp" alt="Spending page, Daily budget"><br><b>Spending</b><br><sub>Every day against the daily cap: green, yellow near it, red over it</sub></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/media/pay-cycles.webp" alt="Pay cycles page"><br><b>Pay cycles</b><br><sub>A new cycle every payday; past cycles stay one click away</sub></td>
+<td width="50%" align="center"><img src="docs/media/privacy.webp" alt="The Dashboard with every amount replaced by dots"><br><b>Privacy eye</b><br><sub>One tap hides every number, like a banking app</sub></td>
+</tr>
+</table>
+
+### On the phone
+
+The same app on a phone: KPI cards become rows, the diagram scrolls sideways, and a bottom bar replaces the sidebar.
+
+<p align="center"><img src="docs/media/phones.webp" width="700" alt="Three phone screens: Dashboard, Spending and Wealth"></p>
+
+## The Telegram bot in action
+
+Opening a website for every coffee is too much effort, so a private Telegram bot does the everyday work.
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/media/telegram-quick-add.webp" alt="Telegram: sending 25k coffee, then tapping Daily budget, Food and drink and Today; the bot saves it and shows what is left"></td>
+<td width="33%" align="center"><img src="docs/media/telegram-on-hold.webp" alt="Telegram: a GoPay payment from the iPhone arrives on hold; Add now, Daily budget, Food and drink, then Check and save"></td>
+<td width="33%" align="center"><img src="docs/media/telegram-summary.webp" alt="Telegram: the menu, then Finance summary sends a picture of the Dashboard diagram"></td>
+</tr>
+<tr>
+<td align="center"><b>Quick add</b><br><sub>Type <code>25k coffee</code>, tap budget, category and date</sub></td>
+<td align="center"><b>Payments from my iPhone</b><br><sub>A GoPay payment waits on hold until I add it</sub></td>
+<td align="center"><b>Finance summary</b><br><sub>A picture of the Dashboard, whenever I ask</sub></td>
+</tr>
+</table>
+
+<sub>The chats are drawn by <code>tools/make_readme_media.py</code>, which runs the bot's real code on the demo data and records every reply and button it would send. Only the Telegram-style frame around them is redrawn.</sub>
 
 ## Why I built it
 
@@ -251,7 +322,7 @@ flowchart TD
 
 ## Telegram bot
 
-Opening a website every time I buy a coffee is too much effort, so I added a private Telegram bot. It works on the **daily, date and free spending** budgets, and it uses the same data and rules as the site.
+The bot works on the **daily, date and free spending** budgets, and it uses the same data and rules as the site (see it in action [above](#the-telegram-bot-in-action)).
 
 - **Quick add:** send a message that starts with the amount, such as `25000 lunch`, `25k coffee` or `1.5jt rent`. The bot then asks for the budget, the category and the date with buttons. The `k`, `rb` and `jt` suffixes mean thousand, thousand and million.
 - **Guided add:** `/menu` shows **Add spending**, **View, edit or delete** and **Finance summary**, plus **On hold (n)** when payments from my iPhone are waiting.
@@ -261,6 +332,8 @@ Opening a website every time I buy a coffee is too much effort, so I added a pri
 - **Private:** only the Telegram IDs on my allow-list get an answer, and Telegram's webhook secret is checked on every request.
 - **Shared categories:** the website and the bot read the same list, `static/categories.json`.
 - **Payments from my iPhone, on hold:** see the next section.
+
+<p align="center"><img src="docs/media/telegram-view.webp" width="300" alt="Telegram: View, edit or delete, then Daily budget: the days so far, the budget so far, and one button per day marked under, near or over the cap"><br><sub>View, edit or delete: the Daily budget day by day, against the cap</sub></p>
 
 Here is what happens when I send `25k coffee`:
 
@@ -365,7 +438,7 @@ sequenceDiagram
     Note over TG,Me: If the data changed since, the caption says to open the website
 ```
 
-The same drawing powers the **Copy as image** button on the website. When the privacy eye is on, the copied picture has dots instead of numbers. The picture for the bot always has the real numbers, and only the people on the allow-list can ask for it.
+Safari (iPhone and Mac) draws a few styles wrongly inside such a picture: rounded corners, soft shadows, and anything past two thirds of the width at a 1.5x scale. So in Safari the picture swaps those for forms it draws correctly. The same drawing powers the **Copy as image** button on the website. When the privacy eye is on, the copied picture has dots instead of numbers. The picture for the bot always has the real numbers, and only the people on the allow-list can ask for it.
 
 The bot runs as a webhook on the same Vercel deployment (`/telegram/webhook`, code in `telegram_bot.py`). It shares the data, the rules and the category list with the website, and Vercel runs in Singapore, next to the database, to keep every tap fast. To try it locally without a webhook, run `tools/telegram_poll.py`.
 
@@ -422,8 +495,11 @@ static/js/snapshot.js  Copy as image, and the picture the bot sends
 static/js/demo.js   Random demo data and simulated prices
 static/css/         The whole theme, including every responsive rule
 static/categories.json  The category list shared by the site and the bot
-tools/              Helper scripts (icon builder, database import, backup, local bot polling)
+tools/              Helper scripts (icon builder, database import, backup, local bot polling, README pictures)
+docs/media/         The pictures and animations in this README, made by tools/make_readme_media.py
 ```
+
+To redraw every README picture from the demo data (needs ffmpeg): `uv run --with playwright --with pillow python tools/make_readme_media.py`.
 
 ## A note on privacy
 
