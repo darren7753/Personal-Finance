@@ -10,7 +10,10 @@ let snapSig = null, snapBusy = false, snapTimer = null, fontCSS = null;
 // Drawing the picture is heavy (about a second of frozen page on a phone), so it is only drawn when the numbers really changed:
 // the signature is worked out from the diagram's text alone, without drawing anything. It no longer includes the window width,
 // so a phone and a laptop no longer replace each other's picture on every visit.
-const snapTextSig = k => snapHash(diagram(k, 1400).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
+// SNAP_LOOK changes whenever the way the picture is drawn changes, so the picture on the server is replaced once even when no
+// number changed (v2, 15 Dec 2026: the Safari fixes; the pictures Safari had drawn before were broken).
+const SNAP_LOOK = 'v2';
+const snapTextSig = k => snapHash(SNAP_LOOK + '|' + diagram(k, 1400).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
 const touchScreen = () => matchMedia('(hover:none)').matches || innerWidth <= 900;
 // Google sends Nunito as 5 language sets x 4 weights (930 KB once packed into the picture), but it is one variable font file per set
 // and the diagram only uses the Latin set: keep that one rule, for every weight at once (66 KB). Anything unexpected: keep the Latin rules as they are.
@@ -46,14 +49,18 @@ async function diagramPng(k, {hide = false} = {}) {
       const c = getComputedStyle(e);
       e.setAttribute('style', `stroke-dasharray:${c.strokeDasharray};stroke-dashoffset:${c.strokeDashoffset};stroke-linecap:${c.strokeLinecap};filter:${c.filter}`);
     });
+    if (isSafari()) safariFixes(card);
     if (hide) maskIn(host);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const sig = snapHash(node.textContent + '|' + Math.round(card.offsetWidth));   // text and width: a different window width gives a differently shaped picture
     // one try per quality: a very large PNG could be refused by the server (4 MB limit), so fall back to a smaller picture
     let blob = null;
     if (!fontCSS) fontCSS = slimFonts(await htmlToImage.getFontEmbedCSS(node));   // the fonts are downloaded and packed in once, not for every picture
-    for (const ratio of (touchScreen() && !hide ? [1.5, 1] : [2, 1.5, 1])) {   // phones draw the bot's picture a little smaller: far less work
-      const opt = {pixelRatio: ratio, fontEmbedCSS: fontCSS};
+    // Phones draw the bot's picture a little smaller: far less work. Safari only draws whole-number scales correctly: at 1.5x
+    // everything past two thirds of the width came out wrong (a pale panel over the right third), so Safari uses 2x and 1x.
+    const ratios = isSafari() ? [2, 1] : (touchScreen() && !hide ? [1.5, 1] : [2, 1.5, 1]);
+    for (const ratio of ratios) {
+      const opt = {pixelRatio: ratio, fontEmbedCSS: fontCSS, includeStyleProperties: snapProps()};
       if (isSafari()) await htmlToImage.toBlob(node, opt);   // Safari draws images only on the second try
       blob = await htmlToImage.toBlob(node, opt);
       if (blob && blob.size < 3.5e6) break;
@@ -61,6 +68,46 @@ async function diagramPng(k, {hide = false} = {}) {
     if (!blob) throw new Error('no picture');
     return {blob, sig};
   } finally { host.remove(); }
+}
+
+// The style properties html-to-image copies onto each element of the picture: all of them, except Safari's new corner-*-shape.
+// With those set, Safari writes every rounded corner as "corner: superellipse(1) 18px", a form it then cannot read back
+// when it draws the picture, so in Safari (iPhone and Mac) every box lost its rounded corners. Without them it writes plain
+// border-radius. Chrome has no such properties, so nothing changes there.
+let snapPropList = null;
+function snapProps() {
+  if (!snapPropList) {
+    const s = getComputedStyle(document.documentElement);
+    snapPropList = Array.from({length: s.length}, (_, i) => s[i]).filter(n => !/^corner-/.test(n));
+  }
+  return snapPropList;
+}
+
+// Two more things Safari (iPhone and Mac) draws wrongly inside the picture, found by drawing it in WebKit with Playwright:
+//  1. A soft outer box-shadow becomes a hard grey block beside every box. Inner shadows are fine. So each outer shadow becomes
+//     a drop-shadow filter (the first, largest one; a filter's blur is about half a box-shadow's). The card's own shadow falls
+//     outside the picture, so it is simply dropped.
+//  2. The card's slanted glass gradient stops two thirds of the way across when the card has a border, leaving a pale panel
+//     on the right. The 1 px white edge is drawn as an inner shadow instead, with 1 px more padding, so nothing moves.
+function safariFixes(card) {
+  const cs = getComputedStyle(card), bw = parseFloat(cs.borderTopWidth) || 0;
+  if (bw) {
+    const ring = `inset 0 0 0 ${bw}px ${cs.borderTopColor}`;
+    card.style.padding = ['Top', 'Right', 'Bottom', 'Left'].map(d => (parseFloat(cs['padding' + d]) + bw) + 'px').join(' ');
+    card.style.border = '0';
+    card.style.boxShadow = cs.boxShadow === 'none' ? ring : ring + ', ' + cs.boxShadow;
+  }
+  for (const el of [card, ...card.querySelectorAll('*')]) {
+    const bs = getComputedStyle(el).boxShadow;
+    if (!bs || bs === 'none') continue;
+    const parts = bs.split(/,(?![^(]*\))/).map(s => s.trim()), outer = parts.filter(p => !/\binset\b/.test(p));
+    if (!outer.length) continue;
+    el.style.boxShadow = parts.filter(p => /\binset\b/.test(p)).join(', ') || 'none';
+    if (el === card) continue;
+    const color = (outer[0].match(/rgba?\([^)]*\)|#[0-9a-f]+/i) || ['rgba(30,40,100,.2)'])[0];
+    const [x = 0, y = 0, blur = 0] = outer[0].replace(color, '').trim().split(/\s+/).map(parseFloat);
+    el.style.filter = `drop-shadow(${x}px ${y}px ${blur / 2}px ${color})`;
+  }
 }
 
 const downloadBlob = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
