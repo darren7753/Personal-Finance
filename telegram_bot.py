@@ -193,16 +193,26 @@ def left_text(spent, budget):
 
 
 def spent_line(e):
-    """'Spent: X of Y · Z left' for a budget with a limit (not the Free budget)."""
+    """'Spent: X of Y · Z left', the same for every budget. Same maths as the website (left() in app.js): what was carried
+    over is part of the budget, what was moved to cash saving is no longer left. The website saves amount and carry."""
     spent = sum(x["amt"] for x in e["spends"])
-    return f"Spent: {money(spent)} of {money(e['amount'])} · {left_text(spent, e['amount'])}"
+    carry, moved = e.get("carry") or 0, e.get("moved") or 0
+    budget = e["amount"] + carry
+    text = f"Spent: {money(spent)} of {money(budget)} · {left_text(spent, budget - moved)}"
+    notes = ([f"includes {money(carry)} carried over"] if carry else []) + ([f"{money(moved)} moved to cash saving"] if moved else [])
+    return text + (f"\n({', '.join(notes)})" if notes else "")
 
 
-def day_status(e, d):
+def cap_line(e, d):
+    """'X of the Y cap, Z left (under the cap)' for one day of the Daily budget."""
     cap = e.get("cap") or 60000
     tot = sum(x["amt"] for x in e["spends"] if x["date"] == d)
     word = "over the cap" if tot > cap else "near the cap" if tot >= cap * WARN_AT else "under the cap"
-    return f"{fdate(d)}: {money(tot)} of the {money(cap)} cap, {left_text(tot, cap)} ({word})"
+    return f"{money(tot)} of the {money(cap)} cap, {left_text(tot, cap)} ({word})"
+
+
+def day_status(e, d):
+    return f"{fdate(d)}: {cap_line(e, d)}"
 
 
 def days_passed(s, c, e):
@@ -535,9 +545,7 @@ def ui_day(s, d):
     items = sorted(((i, x) for i, x in enumerate(e["spends"]) if x["date"] == d), key=lambda t: t[0], reverse=True)
     if not items:
         return ui_days(s)
-    tot = sum(x["amt"] for _, x in items)
-    cap = e.get("cap") or 60000
-    head = f"<b>{esc(e['name'])}</b> · {fdate(d)}\n{money(tot)} of the {money(cap)} cap ({day_word(e, tot)})\n\nTap an entry to edit or delete it."
+    head = f"<b>{esc(e['name'])}</b> · {fdate(d)}\n{cap_line(e, d)}\n\nTap an entry to edit or delete it."
     rows = []
     for i, x in items:
         note = x.get("note") or ""
@@ -552,9 +560,7 @@ def ui_list(s, key, page=0):
     c = latest(s)
     e = c["env"][key]
     items = sorted(enumerate(e["spends"]), key=lambda t: (t[1]["date"], t[0]), reverse=True)
-    spent = sum(x["amt"] for x in e["spends"])
-    head = f"<b>{esc(e['name'])}</b> · {esc(c['label'])}\n"
-    head += (f"Spent: {money(spent)}" if key == "free" else spent_line(e)) + "\n"
+    head = f"<b>{esc(e['name'])}</b> · {esc(c['label'])}\n{spent_line(e)}\n"
     if key == "daily":
         head += day_status(e, today()) + "\n"
     pages = max(1, -(-len(items) // PAGE))
@@ -596,7 +602,7 @@ def ui_saved(s, p, e):
         f"<b>Saved</b>\n{esc(e['name'])} · {esc(p['cat'])}\n{fdate(p['date'])}\n"
         f"{outflow(p['amt'])}" + (f" · {esc(p['note'])}" if p.get("note") else "")
     )
-    text += "\n\n" + (f"Spent: {money(sum(x['amt'] for x in e['spends']))}" if p["key"] == "free" else spent_line(e))
+    text += "\n\n" + spent_line(e)
     if p["key"] == "daily":
         text += "\n" + day_status(e, p["date"])
     return text, [[("Add another", "a"), (f"View {e['name']}", f"l:{p['key']}")], [("Menu", "m")]]
