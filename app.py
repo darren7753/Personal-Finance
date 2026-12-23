@@ -147,7 +147,7 @@ def auth_telegram():
     session.clear()   # another Telegram account on the same phone must not get the previous one's session
     if not telegram_bot.allowed(uid):
         return jsonify(error="denied"), 403
-    session["ok"] = session["tg"] = True   # not permanent: every opening signs in again anyway
+    session["ok"], session["tg"] = True, uid   # not permanent: every opening signs in again anyway
     return jsonify(ok=True)
 
 
@@ -471,6 +471,21 @@ def put_snapshot():
         return jsonify(error="not a PNG picture"), 400
     ok = _snap_put(png, request.args.get("rev", 0, type=int), request.args.get("sig", "")[:64], request.args.get("label", "")[:60])
     return jsonify(ok=ok), (200 if ok else 409)
+
+
+@app.post("/api/telegram/picture")
+def telegram_picture():
+    """Mini App only: the bot sends the diagram picture to the chat of whoever is signed in (their ID comes from the session, never from the request)."""
+    uid = session.get("tg")
+    if not session.get("ok") or isinstance(uid, bool) or not telegram_bot.allowed(uid):
+        return jsonify(error="only inside Telegram"), 403
+    if (request.content_length or 0) > SNAP_MAX:
+        return jsonify(error="picture too large"), 413
+    png = request.get_data()
+    if not png.startswith(b"\x89PNG\r\n\x1a\n") or len(png) > SNAP_MAX:
+        return jsonify(error="not a PNG picture"), 400
+    ok = telegram_bot.send_picture(uid, png, request.args.get("label", "")[:60])
+    return jsonify(ok=ok), (200 if ok else 502)
 
 
 @app.get("/api/snapshot/meta")

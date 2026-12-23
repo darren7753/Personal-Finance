@@ -667,6 +667,12 @@ def send_summary(chat, as_file=False):
         api("sendMessage", chat_id=chat, text="I could not send the picture. Please try again.", reply_markup=_markup([[("Menu", "m")]]))
 
 
+def send_picture(chat, png, label):
+    """The Mini App's copy button, where Telegram does not allow copying: send the picture to the chat. Returns True when sent."""
+    fields = {"chat_id": chat, "caption": f"<b>Where your salary goes</b> · {esc(label)}", "parse_mode": "HTML", "reply_markup": json.dumps(_markup([[("Menu", "m")]]))}
+    return bool(api_upload("sendPhoto", fields, "photo", "where-your-salary-goes.png", png, "image/png").get("ok"))
+
+
 # ---------- actions ----------
 def save_new(chat, p):
     def fn(s):

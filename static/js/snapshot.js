@@ -11,8 +11,9 @@ let snapSig = null, snapBusy = false, snapTimer = null, fontCSS = null;
 // the signature is worked out from the diagram's text alone, without drawing anything. It no longer includes the window width,
 // so a phone and a laptop no longer replace each other's picture on every visit.
 // SNAP_LOOK changes whenever the way the picture is drawn changes, so the picture on the server is replaced once even when no
-// number changed (v2, 15 Dec 2026: the Safari fixes; the pictures Safari had drawn before were broken).
-const SNAP_LOOK = 'v2';
+// number changed (v2, 15 Dec 2026: the Safari fixes; the pictures Safari had drawn before were broken; v3, 23 Dec 2026: the same
+// for Telegram on the iPhone).
+const SNAP_LOOK = 'v3';
 const snapTextSig = k => snapHash(SNAP_LOOK + '|' + diagram(k, 1400).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '));
 const touchScreen = () => matchMedia('(hover:none)').matches || innerWidth <= 900;
 // Google sends Nunito as 5 language sets x 4 weights (930 KB once packed into the picture), but it is one variable font file per set
@@ -27,7 +28,9 @@ const idle = () => new Promise(r => (window.requestIdleCallback ? requestIdleCal
 
 const latestK = () => calcAll().reduce((a, b) => (b.c.payday > a.c.payday ? b : a));
 const snapHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-const isSafari = () => /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+// Safari's engine, also inside other apps: Telegram on the iPhone uses it but leaves the word "Safari" out of the browser's name.
+const isSafari = () => /applewebkit/i.test(navigator.userAgent) && !/chrom(e|ium)|android/i.test(navigator.userAgent);
+const inTelegram = () => !!(window.Telegram && Telegram.WebApp && Telegram.WebApp.initData);
 
 // Draws the diagram card, off-screen, the same size as on screen, and turns it into a PNG. Returns {blob, sig}; sig changes when any text on it changes.
 // The library copies the computed style of ordinary elements but not of the SVG arrows, so each arrow gets its dashes, line ends and shadow written onto it first.
@@ -117,18 +120,27 @@ function snapFlash(btn, tip) {   // a check mark for a moment, then back to the 
   setTimeout(() => { btn.innerHTML = icon('copy', 'regular', 24); btn.dataset.tip = 'Copy as image'; btn.classList.remove('ok'); }, 1800);
 }
 
+// Inside Telegram, when the picture cannot be copied (Android never allows it): the bot sends it to the visitor's own chat.
+async function sendToChat(blob, label) {
+  const r = await fetch('/api/telegram/picture?label=' + encodeURIComponent(label), {method: 'POST', headers: {'Content-Type': 'image/png'}, body: blob});
+  if (!r.ok) throw new Error('send ' + r.status);
+  notify({title: 'Sent to your chat', text: 'Telegram does not allow copying pictures here, so the bot sent it to your chat. Close this app to see it.', ok: 'OK', icon: 'check'});
+}
+
 async function copyDiagramImage(btn) {
   if (btn.classList.contains('busy')) return;
   btn.classList.add('busy');
   const k = K(), name = `Where your salary goes - ${k.c.label}.png`;
   const made = diagramPng(k, {hide: hideNums}).then(r => r.blob);   // a promise: Safari wants the clipboard call made straight from the click
   try {
-    if (!(navigator.clipboard && window.ClipboardItem)) throw new Error('no clipboard');
+    if (!(navigator.clipboard && window.ClipboardItem) || inTelegram() && /android/i.test(navigator.userAgent)) throw new Error('no clipboard');
     await navigator.clipboard.write([new ClipboardItem({'image/png': made})]);
     snapFlash(btn, 'Copied');
   } catch (e) {
-    try { downloadBlob(await made, name); snapFlash(btn, 'Saved as a file'); }   // clipboard not available or refused: save the picture instead
-    catch (e2) { notify({title: 'Could not make the picture', text: 'Please try again.', ok: 'OK'}); }
+    try {   // clipboard not available or refused: save the picture instead (inside Telegram files cannot be saved either, so the bot sends it)
+      if (inTelegram()) { await sendToChat(await made, k.c.label); snapFlash(btn, 'Sent to your chat'); }
+      else { downloadBlob(await made, name); snapFlash(btn, 'Saved as a file'); }
+    } catch (e2) { notify({title: inTelegram() ? 'Could not send the picture' : 'Could not make the picture', text: 'Please try again.', ok: 'OK'}); }
   } finally { btn.classList.remove('busy'); }
 }
 
