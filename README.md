@@ -578,10 +578,6 @@ To redraw every README picture from the demo data (needs ffmpeg): `uv run --with
 
 This repository is public, so it contains **no personal or financial data and no credentials**. My real data lives only in the private database, and secrets live only in environment variables.
 
-## License
-
-The code is released under the [MIT License](LICENSE). The license covers my code only. The logos and icons keep their own licenses, listed below.
-
 ## Credits
 
 - Icons: [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT license, see `static/icons/`).
@@ -591,4 +587,8 @@ The code is released under the [MIT License](LICENSE). The license covers my cod
 - Salary slips on phones are drawn with [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0 license), included in `static/vendor/`.
 - Font: [Nunito](https://fonts.google.com/specimen/Nunito) from Google Fonts.
 
-This is a personal project and not financial advice. Prices from Yahoo Finance and Treasury come from unofficial sources, and stock prices are delayed.
+## License
+
+The code is released under the [MIT License](LICENSE), © Mathew Darren Kusuma. It covers the code only, not the logos, icons and bundled libraries listed in [Credits](#credits), which belong to their owners and keep their own terms.
+
+<sub>This is a personal project and not financial advice. Prices from Yahoo Finance and Treasury come from unofficial sources, and stock prices are delayed.</sub>
