@@ -1,6 +1,7 @@
 """Make every picture and animation in the README (docs/media/) from the guest demo's random data, never real data.
 
-    uv run --with playwright --with pillow python tools/make_readme_media.py
+    uv run --with playwright --with pillow python tools/make_readme_media.py              # everything
+    uv run --with playwright --with pillow python tools/make_readme_media.py miniapp      # only some parts: site (also the chats and the hero), tour, miniapp
     (once: uv run --with playwright playwright install chromium)
 
 What it does:
@@ -11,7 +12,8 @@ What it does:
   3. Runs the REAL bot code (telegram_bot.py) on that demo data, with Telegram and saving replaced by stubs, and records
      every screen it would show. Those screens are drawn as a Telegram-style chat and saved as animations, so the README
      shows exactly what the bot says and which buttons it offers.
-  4. Puts a hero picture together: the Dashboard in a browser window, plus two phones.
+  4. Photographs the site at the size it has inside Telegram (the Mini App) and draws Telegram's frame around it.
+  5. Puts a hero picture together: the Dashboard in a browser window, plus two phones.
 
 Needs ffmpeg on the PATH (Homebrew: brew install ffmpeg) for the tour animation. Output: docs/media/*.webp
 """
@@ -339,7 +341,7 @@ body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,'SF Pro
   background-size:90px 90px,70px 70px,110px 110px}
 .status{height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 6px 36px;font-weight:600;font-size:16px;color:#000;position:relative;z-index:2;background:rgba(247,247,247,.94)}
 .sb{display:flex;gap:6px;align-items:center}.sb svg{fill:#000}
-.island{position:absolute;left:50%;top:11px;width:122px;height:35px;border-radius:20px;background:#000;transform:translateX(-50%)}
+.island{position:absolute;left:50%;top:11px;width:122px;height:35px;border-radius:20px;background:#000;transform:translateX(-50%);z-index:3}
 .head{background:rgba(247,247,247,.94);border-bottom:.5px solid rgba(0,0,0,.18);height:56px;display:flex;align-items:center;padding:0 12px;gap:10px;position:relative;z-index:2}
 .back{color:#007aff;font-size:17px;display:flex;align-items:center;gap:2px;width:76px}
 .back svg{width:12px;height:20px}
@@ -367,6 +369,16 @@ body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,'SF Pro
 .photo .cap{padding:6px 9px 5px}
 .bar{background:rgba(247,247,247,.94);border-top:.5px solid rgba(0,0,0,.18);padding:8px 10px 30px;display:flex;align-items:center;gap:10px;position:relative;z-index:2}
 .menu{background:#3d9ff5;color:#fff;font-weight:600;font-size:14px;padding:6px 11px;border-radius:15px;display:flex;align-items:center;gap:4px}
+.menu.tap{background:#1f7fd2;transform:scale(.95)}
+.dim{position:absolute;inset:0;background:#000;z-index:4}
+.mini{position:absolute;left:0;right:0;top:54px;height:766px;border-radius:14px 14px 0 0;overflow:hidden;background:#eef1f9;z-index:5}
+.mhead{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#eef1f9;text-align:center;line-height:1.15}
+.mhead b{display:block;font-size:16px;color:#000}.mhead span{font-size:12.5px;color:#8e8e93}
+.mhead i{width:36px;height:36px;border-radius:50%;background:rgba(120,125,145,.16);display:grid;place-items:center}
+.mini img{display:block;width:366px;height:712px}
+.touch{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(27,32,51,.28);border:2px solid rgba(255,255,255,.75);z-index:6}
+.phone.app .home{z-index:7}
+.phone.app .status,.phone.app .island{z-index:5}.phone.app .status{background:none;color:#fff}.phone.app .status .sb{filter:invert(1)}
 .field{flex:1;background:#fff;border:.5px solid rgba(0,0,0,.2);border-radius:18px;padding:8px 14px;font-size:16px;color:#c7c7cc}
 .field.typed{color:#000}
 .send{width:32px;height:32px;border-radius:50%;background:#3d9ff5;display:grid;place-items:center}
@@ -375,7 +387,8 @@ body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,'SF Pro
 """
 
 
-def tg_html(messages, typed, photo_uri):
+def tg_html(messages, typed, photo_uri, tap_app=False, over=""):
+    """One phone screen with the chat. tap_app: the Open app button is being pressed; over: HTML drawn on top of the chat (the Mini App)."""
     def body(text):   # Telegram HTML (b, code) with newlines; the bot already escaped its text
         return text.replace("\n", "<br>")
 
@@ -401,13 +414,13 @@ def tg_html(messages, typed, photo_uri):
     send = ('<div class="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M12 4l7 7-1.4 1.4L13 7.8V20h-2V7.8L6.4 12.4 5 11z"/></svg></div>'
             if typed else '<div class="mic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8e8e93" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></div>')
     return f"""<!doctype html><html><head><meta charset="utf-8"><style>{TG_CSS}</style></head><body>
-<div class="phone"><div class="screen">
+<div class="phone{' app' if over else ''}"><div class="screen">
   <div class="status"><span>12:45</span><span class="sb"><svg width="18" height="11" viewBox="0 0 18 11"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="6" rx="1"/><rect x="10" y="2.5" width="3" height="8.5" rx="1"/><rect x="15" y="0" width="3" height="11" rx="1"/></svg><svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#000" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2"/><rect x="25" y="4.5" width="1.5" height="4" rx=".75" opacity=".4"/></svg></span></div><div class="island"></div>
   <div class="head"><div class="back"><svg viewBox="0 0 12 20"><path d="M10 2L2 10l8 8" stroke="#007aff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Chats</div>
     <div class="who"><b>Darren's Finance</b><span>bot</span></div><div class="ava">df</div></div>
   <div class="chat">{''.join(parts)}</div>
-  <div class="bar"><div class="menu">☰ Menu</div><div class="field{' typed' if typed else ''}">{html.escape(typed) if typed else 'Message'}</div>{send}</div>
-  <div class="home"></div>
+  <div class="bar"><div class="menu{' tap' if tap_app else ''}">Open app</div><div class="field{' typed' if typed else ''}">{html.escape(typed) if typed else 'Message'}</div>{send}</div>
+  {over}<div class="home"></div>
 </div></div></body></html>"""
 
 
@@ -444,7 +457,86 @@ async def telegram(browser, scenes, summary_png):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 3. The hero picture
+# 3. The Mini App: the real site at the size it has inside Telegram, with Telegram's frame drawn around it
+# ---------------------------------------------------------------------------------------------------------------------
+APP_W, APP_H = 393, 765   # the room the site gets inside Telegram on an iPhone; drawn at 366 x 712 on the picture's phone
+
+
+def mini_html(shot, slide=0.0, touch=None):
+    """The Mini App sheet. slide: 1 = still below the screen, 0 = open; touch: where a finger is, in page pixels."""
+    dot = f'<div class="touch" style="left:{touch[0] * 366 / APP_W:.0f}px;top:{touch[1] * 366 / APP_W + 54:.0f}px"></div>' if touch else ""
+    x = '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>'
+    dots = '<svg width="18" height="4" viewBox="0 0 18 4"><circle cx="2" cy="2" r="1.8"/><circle cx="9" cy="2" r="1.8"/><circle cx="16" cy="2" r="1.8"/></svg>'
+    return (f'<div class="dim" style="opacity:{.82 * (1 - slide):.2f}"></div><div class="mini" style="transform:translateY({slide * 766:.0f}px)">'
+            f'<div class="mhead"><i>{x}</i><div><b>Darren\'s Finance</b><span>mini app</span></div><i>{dots}</i></div><img src="{shot}">{dot}</div>')
+
+
+async def miniapp(browser, url, tmp):
+    print("Mini App")
+    ctx, page = await open_demo(browser, url, viewport={"width": APP_W, "height": APP_H}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    await page.add_style_tag(content=".side-foot{display:none !important}")   # inside Telegram there is no Log out button
+
+    async def shot():
+        return uri(await page.screenshot(), "JPEG")
+
+    async def middle(sel):
+        b = await page.locator(sel).first.bounding_box()
+        return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+
+    await page.evaluate("document.documentElement.classList.add('booting'); document.body.insertAdjacentHTML('beforeend', '<div id=\"boot\"><div class=\"spin\"></div><div class=\"lt\">Loading your finances</div></div>')")
+    await page.wait_for_timeout(200)
+    loading = await shot()
+    await page.evaluate("document.getElementById('boot').remove(); document.documentElement.classList.remove('booting'); hideNums = true; render(); scrollTo(0, 0)")
+    await page.wait_for_timeout(1500)
+    hidden, eye = await shot(), await middle("#eye")
+    await page.evaluate("hideNums = false; render()")
+    await page.wait_for_timeout(1500)
+    shown, scroll = await shot(), []
+    for i in range(1, 9):   # an eased scroll down to the diagram
+        k = i / 8
+        await page.evaluate(f"scrollTo(0, {round(400 * (3 * k * k - 2 * k ** 3))})")
+        await page.wait_for_timeout(60)
+        scroll.append(await shot())
+    nav_spend = await middle('.nav[data-t="spend"]')
+    await go(page, "spend", "daily", wait=1800)
+    spend, nav_wealth = await shot(), await middle('.nav[data-t="wealth"]')
+    await go(page, "wealth", "stocks", wait=1800)
+    wealth, nav_dash = await shot(), await middle('.nav[data-t="dash"]')
+    await go(page, "dash", wait=1500)
+    await page.locator(".slipb").first.tap()   # a salary slip, drawn by PDF.js as on a real phone (the demo's made-up slip)
+    await page.wait_for_selector(".slipp canvas")
+    await page.wait_for_timeout(500)
+    slip = await shot()
+    state = json.loads(await page.evaluate("JSON.stringify(S)"))
+    await ctx.close()
+
+    (Path(tmp) / "mini").mkdir()
+    chat = [("out", "/menu"), ("in", *Bot(state, b"", Path(tmp) / "mini").text("/menu"), None)]   # the bot's real menu
+    f = [(mini_html(hidden), False, 1700), (mini_html(hidden, touch=eye), False, 350), (mini_html(shown), False, 1500)]
+    f += [(mini_html(s), False, 55) for s in scroll[:-1]] + [(mini_html(scroll[-1]), False, 1900), (mini_html(scroll[-1], touch=nav_spend), False, 350),
+          (mini_html(spend), False, 2100), (mini_html(spend, touch=nav_wealth), False, 350), (mini_html(wealth), False, 2100), (mini_html(wealth, touch=nav_dash), False, 350)]
+    f += [("", False, 1300), ("", True, 450)] + [(mini_html(loading, slide=s), False, 45) for s in (.8, .55, .34, .18, .07, .02)] + [(mini_html(loading), False, 900)]
+
+    ctx = await browser.new_context(viewport={"width": 420, "height": 880}, device_scale_factor=2)
+    page = await ctx.new_page()
+
+    async def draw(over, tap=False):
+        await page.set_content(tg_html(chat, "", "", tap_app=tap, over=over))
+        await page.wait_for_timeout(60)
+        im = Image.open(io.BytesIO(await page.locator(".phone").screenshot(omit_background=True))).convert("RGBA")
+        return im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS)
+
+    imgs = [await draw(over, tap) for over, tap, _ in f]
+    imgs[0].save(OUT / "miniapp-open.webp", "WEBP", save_all=True, append_images=imgs[1:], duration=[ms for *_, ms in f], loop=0, quality=84, method=6)
+    (await draw(mini_html(spend))).save(OUT / "miniapp-spending.webp", "WEBP", quality=90, method=6)
+    (await draw(mini_html(slip))).save(OUT / "miniapp-slip.webp", "WEBP", quality=90, method=6)
+    for n in ("open", "spending", "slip"):
+        print(f"  miniapp-{n}.webp: {(OUT / f'miniapp-{n}.webp').stat().st_size // 1024} KB")
+    await ctx.close()
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 4. The hero picture
 # ---------------------------------------------------------------------------------------------------------------------
 def uri(png, fmt="PNG", width=None):
     im = Image.open(io.BytesIO(png)) if isinstance(png, bytes) else png
@@ -506,19 +598,26 @@ body{{display:flex;gap:44px;padding:30px 40px 50px;background:transparent;width:
 
 
 async def main():
-    if not shutil.which("ffmpeg"):
+    parts = set(sys.argv[1:]) or {"site", "tour", "miniapp"}
+    if parts - {"site", "tour", "miniapp"}:
+        sys.exit("Parts: site, tour, miniapp (none = everything)")
+    if "tour" in parts and not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is needed for the tour animation (brew install ffmpeg)")
     OUT.mkdir(parents=True, exist_ok=True)
     url = start_server()
     with tempfile.TemporaryDirectory() as tmp:
         async with async_playwright() as p:
             browser = await p.chromium.launch()
-            shots, summary_png, state = await website(browser, url)
-            phone = await phones(browser, url)
-            await phone_row(browser, [phone["dash"], phone["spend"], phone["wealth"]])
-            await tour(browser, url, tmp)
-            stills = await telegram(browser, bot_scenes(state, summary_png, tmp), summary_png)
-            await hero(browser, shots["dashboard"], phone["dash"], stills["summary"])
+            if "site" in parts:   # the chats and the hero need the site's data and pictures
+                shots, summary_png, state = await website(browser, url)
+                phone = await phones(browser, url)
+                await phone_row(browser, [phone["dash"], phone["spend"], phone["wealth"]])
+                stills = await telegram(browser, bot_scenes(state, summary_png, tmp), summary_png)
+                await hero(browser, shots["dashboard"], phone["dash"], stills["summary"])
+            if "tour" in parts:
+                await tour(browser, url, tmp)
+            if "miniapp" in parts:
+                await miniapp(browser, url, tmp)
             await browser.close()
     print("Done:", OUT)
 

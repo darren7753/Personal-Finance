@@ -7,9 +7,10 @@
 **A personal finance app built around one rule: every salary is split the same way, every month.**
 
 I built it from scratch for myself and my partner: a website for the full picture,<br>
-and a Telegram bot that logs a coffee in a few taps.
+a Telegram bot that logs a coffee in a few taps,<br>
+and the whole site as a Telegram Mini App.
 
-[**Try the live demo**](https://darrens-finance.vercel.app) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [The Telegram bot](#the-telegram-bot-in-action) &nbsp;·&nbsp; [How it works](#the-big-picture)
+[**Try the live demo**](https://darrens-finance.vercel.app) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [The Telegram bot](#the-telegram-bot-in-action) &nbsp;·&nbsp; [The Mini App](#the-whole-app-inside-telegram) &nbsp;·&nbsp; [How it works](#the-big-picture)
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-backend-000000?logo=flask&logoColor=white)
@@ -75,6 +76,25 @@ Opening a website for every coffee is too much effort, so a private Telegram bot
 
 <sub>The chats are drawn by <code>tools/make_readme_media.py</code>, which runs the bot's real code on the demo data and records every reply and button it would send. Only the Telegram-style frame around them is redrawn.</sub>
 
+## The whole app, inside Telegram
+
+The bot is for quick entries. For everything else, **Open app** beside the message box opens the full website as a **Telegram Mini App**, already signed in.
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/media/miniapp-open.webp" alt="Telegram Mini App: tapping Open app slides up the Dashboard with its numbers hidden; the eye button shows them, then the diagram, the Spending page and the Wealth page"></td>
+<td width="33%" align="center"><img src="docs/media/miniapp-spending.webp" alt="Telegram Mini App: the Spending page with the Daily budget"></td>
+<td width="33%" align="center"><img src="docs/media/miniapp-slip.webp" alt="Telegram Mini App: a sample salary slip open in a pop-up"></td>
+</tr>
+<tr>
+<td align="center"><b>One tap to open</b><br><sub>No login screen, and the numbers start hidden until I tap the eye</sub></td>
+<td align="center"><b>Every page is there</b><br><sub>The same app and the same data as the website, not a cut-down version</sub></td>
+<td align="center"><b>Salary slips too</b><br><sub>A locked PDF asks for its password, which never leaves the phone</sub></td>
+</tr>
+</table>
+
+<sub>The pages are the real site on the demo data. Only the Telegram-style frame around them is redrawn.</sub>
+
 ## Why I built it
 
 Spreadsheets and bank apps never matched how I actually think about money. I get paid once a month, on a date that moves around the last week of the month, and I split every salary the same way:
@@ -96,6 +116,7 @@ So I made a small website that follows exactly those rules.
 - **Copy as image:** one button copies the Dashboard diagram as a picture, ready to paste into a chat.
 - **Privacy eye:** one button that hides every number on screen, like in a banking app.
 - **Telegram bot:** I can add, view, edit and delete spending, and ask for a picture of my finance summary, from my phone (see below).
+- **Telegram Mini App:** the whole website opens inside Telegram, already signed in.
 - **Remembers my place:** a refresh keeps the same page, tab and scroll position.
 - **Works on phones, tablets and laptops.**
 - **Guest demo:** a visitor gets randomly generated data and simulated prices. Nothing is saved, and the server refuses to hand guests any real data.
@@ -131,6 +152,7 @@ flowchart LR
     B -- "HTTPS, signed-in session" --> F
     B -- "live gold feed, WebSocket" --> TR
     T --> TG
+    T -- "Mini App, signed by Telegram" --> F
     TG -- "webhook" --> F
     F --> D1
     F --> D2
@@ -153,11 +175,12 @@ The same code also runs on my laptop. Without `DATABASE_URL` it keeps everything
 
 ## Inside the website
 
-After signing in (Google, a password, or the demo), there are four pages. They all read one in-memory copy of the data and calculate every number from it, so a number can never differ between two pages.
+After signing in (Google, a password, automatically inside Telegram, or the demo), there are four pages. They all read one in-memory copy of the data and calculate every number from it, so a number can never differ between two pages.
 
 ```mermaid
 flowchart TD
     L["Login page<br/>Google, password or Try the demo"] -->|"owner session"| APP
+    MA["Telegram Mini App<br/>Open app button, no login screen"] -->|"owner session"| APP
     L -->|"guest session"| DEMO["Demo<br/>random data made in the browser<br/>nothing saved, server answers 403"]
     DEMO --> APP
 
@@ -442,7 +465,35 @@ Safari (iPhone and Mac) draws a few styles wrongly inside such a picture: rounde
 
 The bot runs as a webhook on the same Vercel deployment (`/telegram/webhook`, code in `telegram_bot.py`). It shares the data, the rules and the category list with the website, and Vercel runs in Singapore, next to the database, to keep every tap fast. To try it locally without a webhook, run `tools/telegram_poll.py`.
 
-The whole website also opens inside Telegram as a **Mini App**, from an **Open app** button beside the message box. There is no login screen: Telegram signs who opened it, the server checks that signature with the bot's token, and only the people on the allow-list get in. It always opens with the numbers hidden. `tools/telegram_poll.py miniapp <https address>/telegram/app` turns the button on, and `miniapp off` turns it off.
+### How the Mini App signs in
+
+The Mini App is the same website, opened by Telegram instead of a browser (see it [above](#the-whole-app-inside-telegram)). Telegram passes along who opened it, signed with the bot's token, so nobody can fake it.
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant T as Telegram app
+    participant S as Server on Vercel
+
+    Me->>T: Tap Open app
+    T->>S: Open /telegram/app
+    Note over T: Telegram adds my ID, the time and a signature
+    T->>S: POST /auth/telegram with the signed data
+    S->>S: Check the signature, its age (1 hour at most) and the allow-list
+    alt Allowed
+        S-->>T: Session cookie, then the normal site with the numbers hidden
+    else Forged, too old or not on the list
+        S-->>T: Refused, no data is sent
+    end
+```
+
+Phones behave a little differently inside Telegram, so the site adapts:
+
+- **Copy as image:** Telegram on Android does not let a page copy pictures, so there the bot sends the picture to my own chat instead.
+- **Salary slips:** phones cannot ask for a PDF's password inside a page, so PDF.js draws the slip, with its own password box and tap to zoom.
+- **Telegram in a desktop browser** cannot keep the sign-in, so it shows a link to the website.
+
+To switch the button on, run `uv run python tools/telegram_poll.py miniapp https://<your site>/telegram/app`; `miniapp off` brings the command menu back.
 
 ## How it is built
 
@@ -456,7 +507,7 @@ The whole website also opens inside Telegram as a **Mini App**, from an **Open a
 | Charts and pictures | Chart.js for the charts, html-to-image for the diagram picture |
 | Database | Supabase Postgres on the live site, a local JSON file when running on my laptop |
 | Login | Google sign-in with an allow-list, plus a password as a backup; automatic inside Telegram |
-| Bot | Telegram Bot API through a webhook |
+| Bot | Telegram Bot API through a webhook, plus the site as a Telegram Mini App |
 | Hosting | Vercel (every push to `main` deploys automatically) |
 | Python tooling | [uv](https://docs.astral.sh/uv/) |
 
@@ -490,11 +541,12 @@ To use the login and the database, set these environment variables (a local `.en
 ```
 app.py              Flask app: pages, API, login, price cache, bot webhook
 telegram_bot.py     The Telegram bot
-templates/          Login page and the app shell
+templates/          Login page, the app shell and the Mini App's opening page
 static/js/app.js    All app logic and views
 static/js/charts.js The two Dashboard charts
 static/js/snapshot.js  Copy as image, and the picture the bot sends
 static/js/demo.js   Random demo data and simulated prices
+static/js/telegram.js  Fits the site to Telegram's window (Mini App only)
 static/css/         The whole theme, including every responsive rule
 static/categories.json  The category list shared by the site and the bot
 tools/              Helper scripts (icon builder, database import, backup, local bot polling, README pictures)
