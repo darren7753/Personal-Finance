@@ -7,14 +7,14 @@
 **A personal finance app built around one rule: every salary is split the same way, every month.**
 
 I built it from scratch for myself and my partner: a website for the full picture,<br>
-a Telegram bot that logs a coffee in a few taps,<br>
+a Telegram bot that logs a coffee in a few taps and catches my GoPay payments by itself,<br>
 and the whole site as a Telegram Mini App.
 
-[**Try the live demo**](https://darrens-finance.vercel.app) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [The Telegram bot](#the-telegram-bot-in-action) &nbsp;·&nbsp; [The Mini App](#the-whole-app-inside-telegram) &nbsp;·&nbsp; [How it works](#the-big-picture)
+[**Try the live demo**](https://darrens-finance.vercel.app) &nbsp;·&nbsp; [See it in action](#see-it-in-action) &nbsp;·&nbsp; [Telegram bot, GoPay and Mini App](#telegram) &nbsp;·&nbsp; [How it works](#the-big-picture)
 
 ![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-backend-000000?logo=flask&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-no%20framework-F7DF1E?logo=javascript&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-no%20framework-3178C6?logo=typescript&logoColor=white)
 ![Chart.js](https://img.shields.io/badge/Chart.js-charts-FF6384?logo=chartdotjs&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?logo=supabase&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-hosting-000000?logo=vercel&logoColor=white)
@@ -53,58 +53,22 @@ and the whole site as a Telegram Mini App.
 
 ### On the phone
 
-The same app on a phone: KPI cards become rows, the diagram scrolls sideways, and a bottom bar replaces the sidebar.
+The same four pages on a phone: KPI cards become rows, the diagram scrolls sideways, and a bottom bar replaces the sidebar.
 
 <table>
 <tr>
-<td width="33%" align="center"><img src="docs/media/phone-dashboard.webp" alt="The Dashboard on a phone"></td>
-<td width="33%" align="center"><img src="docs/media/phone-spending.webp" alt="The Spending page on a phone"></td>
-<td width="33%" align="center"><img src="docs/media/phone-wealth.webp" alt="The Wealth page on a phone"></td>
+<td width="25%" align="center"><img src="docs/media/phone-dashboard.webp" alt="The Dashboard page on a phone"></td>
+<td width="25%" align="center"><img src="docs/media/phone-wealth.webp" alt="The Wealth page on a phone"></td>
+<td width="25%" align="center"><img src="docs/media/phone-spending.webp" alt="The Spending page on a phone"></td>
+<td width="25%" align="center"><img src="docs/media/phone-cycles.webp" alt="The Pay cycles page on a phone"></td>
 </tr>
 <tr>
-<td align="center"><b>Dashboard</b><br><sub>The salary, what went out, what is left, and the diagram</sub></td>
-<td align="center"><b>Spending</b><br><sub>Every budget, with what is spent and what is left</sub></td>
+<td align="center"><b>Dashboard</b><br><sub>What came in, what went out and what is left</sub></td>
 <td align="center"><b>Wealth</b><br><sub>Cash saving, stocks and gold in one place</sub></td>
+<td align="center"><b>Spending</b><br><sub>Every budget: what is spent and what is left</sub></td>
+<td align="center"><b>Pay cycles</b><br><sub>A new cycle every payday, mostly filled in</sub></td>
 </tr>
 </table>
-
-## The Telegram bot in action
-
-Opening a website for every coffee is too much effort, so a private Telegram bot does the everyday work.
-
-<table>
-<tr>
-<td width="33%" align="center"><img src="docs/media/telegram-quick-add.webp" alt="Telegram: sending 25k coffee, then tapping Daily budget, Food and drink and Today; the bot saves it and shows what is left"></td>
-<td width="33%" align="center"><img src="docs/media/telegram-on-hold.webp" alt="Telegram: a GoPay payment from the iPhone arrives on hold; Add now, Daily budget, Food and drink, then Check and save"></td>
-<td width="33%" align="center"><img src="docs/media/telegram-summary.webp" alt="Telegram: the menu, then Finance summary sends a picture of the Dashboard diagram"></td>
-</tr>
-<tr>
-<td align="center"><b>Quick add</b><br><sub>Type <code>25k coffee</code>, tap budget, category and date</sub></td>
-<td align="center"><b>Payments from my iPhone</b><br><sub>A GoPay payment waits on hold until I add it</sub></td>
-<td align="center"><b>Finance summary</b><br><sub>A picture of the Dashboard, whenever I ask</sub></td>
-</tr>
-</table>
-
-<sub>The chats are drawn by <code>tools/make_readme_media.py</code>, which runs the bot's real code on the demo data and records every reply and button it would send. Only the Telegram-style frame around them is redrawn.</sub>
-
-## The whole app, inside Telegram
-
-The bot is for quick entries. For everything else, **Open app** beside the message box opens the full website as a **Telegram Mini App**, already signed in.
-
-<table>
-<tr>
-<td width="33%" align="center"><img src="docs/media/miniapp-open.webp" alt="Telegram Mini App: tapping Open app slides up the Dashboard with its numbers hidden; the eye button shows them, then the diagram, the Spending page and the Wealth page"></td>
-<td width="33%" align="center"><img src="docs/media/miniapp-spending.webp" alt="Telegram Mini App: the Spending page with the Daily budget"></td>
-<td width="33%" align="center"><img src="docs/media/miniapp-slip.webp" alt="Telegram Mini App: a sample salary slip open in a pop-up"></td>
-</tr>
-<tr>
-<td align="center"><b>One tap to open</b><br><sub>No login screen, and the numbers start hidden until I tap the eye</sub></td>
-<td align="center"><b>Every page is there</b><br><sub>The same app and the same data as the website, not a cut-down version</sub></td>
-<td align="center"><b>Salary slips too</b><br><sub>A locked PDF asks for its password, which never leaves the phone</sub></td>
-</tr>
-</table>
-
-<sub>The pages are the real site on the demo data. Only the Telegram-style frame around them is redrawn.</sub>
 
 ## Why I built it
 
@@ -126,11 +90,194 @@ So I made a small website that follows exactly those rules.
 - **Pay cycles:** start a new cycle every payday. Past cycles stay saved and can be opened any time.
 - **Copy as image:** one button copies the Dashboard diagram as a picture, ready to paste into a chat.
 - **Privacy eye:** one button that hides every number on screen, like in a banking app.
-- **Telegram bot:** I can add, view, edit and delete spending, and ask for a picture of my finance summary, from my phone (see below).
-- **Telegram Mini App:** the whole website opens inside Telegram, already signed in.
+- **Telegram:** a bot for everyday spending, GoPay payments that arrive there by themselves, and the whole website as a Mini App ([all of it below](#telegram)).
+- **Salary slips:** the PDF opens on the page. Phones cannot ask for a PDF's password there, so on a phone the site draws the slip itself, with its own password box that never sends the password anywhere.
 - **Remembers my place:** a refresh keeps the same page, tab and scroll position.
 - **Works on phones, tablets and laptops.**
 - **Guest demo:** a visitor gets randomly generated data and simulated prices. Nothing is saved, and the server refuses to hand guests any real data.
+
+## Telegram
+
+Opening a website for every coffee is too much effort, so the everyday work happens in Telegram. There are three parts:
+
+- [**The bot**](#the-bot): log, view and fix spending, or ask for a finance summary.
+- [**The GoPay automation**](#the-gopay-automation): every GoPay payment shows up in the bot by itself, ready to be added.
+- [**The Mini App**](#the-mini-app): the whole website, opened inside Telegram.
+
+Only the Telegram IDs on my allow-list get in. The bot tells anyone else "This bot is private" and shows them their own Telegram ID, which is all I need to add my partner later.
+
+### The bot
+
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/media/telegram-quick-add.webp" alt="Telegram: sending 25k coffee, then tapping Daily budget, Food and drink and Today; the bot saves it and shows what is left"></td>
+<td width="33%" align="center"><img src="docs/media/telegram-view.webp" alt="Telegram: View, edit or delete, then Daily budget: the days so far, the budget so far, and one button per day marked under, near or over the cap"></td>
+<td width="33%" align="center"><img src="docs/media/telegram-summary.webp" alt="Telegram: the menu, then Finance summary sends a picture of the Dashboard diagram"></td>
+</tr>
+<tr>
+<td align="center"><b>Quick add</b><br><sub>Type <code>25k coffee</code>, tap budget, category and date</sub></td>
+<td align="center"><b>View, edit or delete</b><br><sub>The Daily budget day by day, against the cap</sub></td>
+<td align="center"><b>Finance summary</b><br><sub>A picture of the Dashboard, whenever I ask</sub></td>
+</tr>
+</table>
+
+<sub>The chats come from the bot's real code running on the demo data, with every reply and button it would send. Only the Telegram-style frame around them is redrawn.</sub>
+
+The bot works on the **daily, date and free spending** budgets, with the same data, rules and category list as the website.
+
+- **Quick add:** start a message with the amount, such as `25000 lunch`, `25k coffee` or `1.5jt rent` (`k` and `rb` mean thousand, `jt` means million).
+- **Guided add:** `/menu` leads through the same steps with buttons only.
+- **What is left:** every budget shows what I spent, out of how much, and what is left or how far over. The Daily budget also compares the budget so far (cap × days) with the actual spend.
+- **View, edit and delete:** the daily budget is listed day by day, the date and free budgets newest first. Delete always asks first.
+- **Finance summary:** a picture of my Dashboard diagram with the time it was taken, plus a **Full size file** button because Telegram shrinks photos.
+
+There are two ways to add spending, and both end in the same place:
+
+```mermaid
+flowchart TD
+    START(["Message to the bot"]) --> Q{"Starts with an amount?"}
+    Q -- "yes: 25000 lunch" --> QA["Amount and remark are known"]
+    Q -- "no: /menu" --> MENU["Menu<br/>Add spending, or View, edit or delete"]
+    MENU --> AS["Add spending"]
+    QA --> BUD["Choose budget"]
+    AS --> BUD
+    BUD --> CAT["Choose category<br/>A to Z, Other last"]
+    CAT --> DT["Choose date<br/>Today, Yesterday or a calendar"]
+    DT --> K{"Amount known?"}
+    K -- "yes" --> SAVED["Saved to the newest cycle"]
+    K -- "no" --> ASK["Send the amount and remarks"] --> SAVED
+    MENU --> VIEW["View, edit or delete"]
+    VIEW --> LIST["Daily: days with under, near or over cap<br/>Date and Free: newest first"]
+    LIST --> ENT["Pick an entry<br/>edit category, date, amount or remarks, or delete"]
+
+    classDef step fill:#fff4e0,stroke:#e08a00,color:#222
+    classDef done fill:#e3f6e8,stroke:#2e9d4f,color:#222
+    class QA,MENU,AS,BUD,CAT,DT,ASK,VIEW,LIST,ENT step
+    class SAVED done
+```
+
+Behind the buttons, this is what happens when I send `25k coffee`:
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant TG as Telegram
+    participant W as Webhook on Vercel
+    participant DB as Supabase
+
+    Me->>TG: 25k coffee
+    TG->>W: POST /telegram/webhook
+    W->>W: Check Telegram secret header
+    W->>W: Check my Telegram ID is on the allow-list
+    W->>W: Read amount 25,000 and remark coffee
+    W->>DB: Remember this unfinished chat in bot_pending
+    W-->>TG: Which budget? with buttons
+    TG-->>Me: Daily, Date, Free to use
+    Me->>TG: Tap a budget, a category, then a date
+    TG->>W: One callback per tap
+    W-->>TG: Acknowledge the tap right away
+    W->>DB: Load data, add the expense, save with the revision check
+    W->>DB: Clear the unfinished chat
+    W-->>TG: Saved
+    TG-->>Me: Confirmation
+```
+
+The bot is a webhook on the same Vercel deployment as the website (code in `telegram_bot.py`), and Telegram's secret header is checked on every request. To try it on a laptop without a webhook, run `tools/telegram_poll.py`.
+
+#### How the finance summary picture gets to Telegram
+
+The diagram depends on live prices that only the browser has, so the browser draws the picture and the bot only passes it on. That means the picture is only as new as the last time the website was open, which is why the caption shows when it was taken. To keep phones smooth, a phone only draws the picture when the page is hidden or after 45 seconds without a touch.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser, site open
+    participant S as Server
+    participant DB as Supabase snapshot table
+    participant TG as Telegram bot
+    actor Me
+
+    B->>B: Draw the Dashboard diagram as a PNG
+    B->>S: Upload the picture, only if it changed
+    S->>DB: Keep one picture with its time and data revision
+    Me->>TG: Finance summary
+    TG->>DB: Read the picture
+    TG-->>Me: Photo with the time it was taken
+    Note over B,DB: A picture from an older tab never replaces a newer one
+    Note over TG,Me: If the data changed since, the caption says to open the website
+```
+
+Safari (iPhone and Mac) draws a few styles wrongly inside such a picture: rounded corners, soft shadows, and anything past two thirds of the width at a 1.5x scale. So in Safari the picture swaps those for forms it draws correctly. The same drawing powers the **Copy as image** button on the website. When the privacy eye is on, the copied picture has dots instead of numbers. The picture for the bot always has the real numbers, and only the people on the allow-list can ask for it.
+
+### The GoPay automation
+
+I pay for a lot with GoPay, and I don't type those payments at all. An automation on my iPhone passes each one on, and the bot asks me where it belongs.
+
+<p align="center"><img src="docs/media/telegram-on-hold.webp" width="266" alt="Telegram: a GoPay payment from the iPhone arrives on hold; Add now, Daily budget, Food and drink, then Check and save"></p>
+
+1. **I pay with GoPay**, and its notification appears on my iPhone.
+2. **An iPhone Shortcut runs by itself.** It only goes on when the title says the transfer or payment was successful, so top-ups and promotions are never sent.
+3. **The site reads the text,** for example `Spending from GoPay: Rp10.000 sent to KOPI SENJA.`, and picks out the app, the amount and the remarks.
+4. **The payment waits on hold,** and the bot messages me straight away with three buttons:
+   - **Add now:** choose the budget and the category. The date, the amount and the remarks are already filled in, and a last **Check and save** screen lets me change them.
+   - **Later:** it stays under **On hold (n)** in the menu, so a busy day can be cleared in the evening.
+   - **Not spending:** for transfers between my own accounts. It asks first and adds nothing.
+
+Nothing enters my budgets until I say so. The Shortcut is set up for GoPay now, and Bank Jago comes later.
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant SC as iPhone Shortcut
+    participant S as Server on Vercel
+    participant DB as Supabase
+    participant TG as Telegram bot
+
+    Me->>Me: Pay with GoPay
+    SC->>S: POST /api/inbox with the notification text and the key
+    S->>S: Check the key, read the app and the amount
+    S->>DB: Add to the on-hold list
+    S->>TG: New payment, with Add now, Later and Not spending
+    TG-->>Me: Message
+    Me->>TG: Add now, budget, category, Save
+    TG->>DB: Add the expense, remove it from on hold
+```
+
+- **Private:** the Shortcut sends its text to `POST /api/inbox` with a secret key. The bot shows the address and the key with `/shortcut`. All the key can do is put a payment on hold.
+- **No doubles:** the same notification sent twice within a minute counts once, and a double tap on Save cannot add a payment twice.
+- **Out of the way:** payments on hold are stored apart from the finance data, so a new one never interrupts an open website tab.
+
+### The Mini App
+
+For everything else, **Open app** beside the message box opens the full website as a **Telegram Mini App**. There is no login screen, and the numbers start hidden until I tap the eye.
+
+<p align="center"><img src="docs/media/miniapp-open.webp" width="266" alt="Telegram Mini App: tapping Open app slides up the Dashboard with its numbers hidden; the eye button shows them, then the diagram, the Spending page and the Wealth page"></p>
+
+It is the same website, opened by Telegram instead of a browser. Telegram passes along who opened it, signed with the bot's token, so nobody can fake it.
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant T as Telegram app
+    participant S as Server on Vercel
+
+    Me->>T: Tap Open app
+    T->>S: Open /telegram/app
+    Note over T: Telegram adds my ID, the time and a signature
+    T->>S: POST /auth/telegram with the signed data
+    S->>S: Check the signature, its age (1 hour at most) and the allow-list
+    alt Allowed
+        S-->>T: Session cookie, then the normal site with the numbers hidden
+    else Forged, too old or not on the list
+        S-->>T: Refused, no data is sent
+    end
+```
+
+Phones behave a little differently inside Telegram, so the site adapts:
+
+- **Copy as image:** Telegram on Android does not let a page copy pictures, so there the bot sends the picture to my own chat instead.
+- **Telegram in a desktop browser** cannot keep the sign-in, so it shows a link to the website.
+
+To switch the button on, run `uv run python tools/telegram_poll.py miniapp https://<your site>/telegram/app`; `miniapp off` brings the command menu back.
 
 ## The big picture
 
@@ -139,8 +286,9 @@ Everything runs on free tiers. GitHub holds the code, Vercel runs it, and Supaba
 ```mermaid
 flowchart LR
     subgraph users["Me and my partner"]
-        B["Browser or phone<br/>HTML, CSS, JavaScript"]
+        B["Browser or phone<br/>HTML, CSS, TypeScript"]
         T["Telegram app"]
+        SC["iPhone Shortcut<br/>GoPay payments"]
     end
 
     subgraph vercel["Vercel, Singapore"]
@@ -150,7 +298,7 @@ flowchart LR
     subgraph supa["Supabase Postgres"]
         D1[("app_state<br/>all my finance data")]
         D2[("quotes<br/>price cache")]
-        D3[("bot_pending<br/>unfinished bot chats")]
+        D3[("bot_pending<br/>unfinished bot chats,<br/>payments on hold")]
         D4[("slips<br/>salary slips")]
         D5[("snapshot<br/>picture of the Dashboard")]
     end
@@ -164,6 +312,7 @@ flowchart LR
     B -- "live gold feed, WebSocket" --> TR
     T --> TG
     T -- "Mini App, signed by Telegram" --> F
+    SC -- "payment text and a secret key" --> F
     TG -- "webhook" --> F
     F --> D1
     F --> D2
@@ -177,7 +326,7 @@ flowchart LR
     classDef app fill:#fff4e0,stroke:#e08a00,color:#222
     classDef data fill:#e6f0ff,stroke:#0060af,color:#222
     classDef ext fill:#f1f1f1,stroke:#777,color:#222
-    class B,T,F app
+    class B,T,SC,F app
     class D1,D2,D3,D4,D5 data
     class Y,TR,TG,G ext
 ```
@@ -354,171 +503,19 @@ flowchart TD
 - **Demo:** guests get simulated prices made in the browser, and never call Yahoo or Treasury.
 - **Unofficial data:** these are not published developer APIs. If either source changes, the site drops to the next one, and the label under the price says so.
 
-## Telegram bot
-
-The bot works on the **daily, date and free spending** budgets, and it uses the same data and rules as the site (see it in action [above](#the-telegram-bot-in-action)).
-
-- **Quick add:** send a message that starts with the amount, such as `25000 lunch`, `25k coffee` or `1.5jt rent`. The bot then asks for the budget, the category and the date with buttons. The `k`, `rb` and `jt` suffixes mean thousand, thousand and million.
-- **Guided add:** `/menu` shows **Add spending**, **View, edit or delete** and **Finance summary**, plus **On hold (n)** when payments from my iPhone are waiting.
-- **What is left:** every budget shows what I spent, out of how much, and what is left (or how far over). The Daily budget also shows the days so far, the budget so far (cap × days) and the actual spend so far, like the website.
-- **Finance summary:** the bot sends me a picture of my Dashboard diagram with the time it was taken, plus a **Full size file** button because Telegram shrinks photos (see the last diagram below).
-- **View, edit and delete:** the daily budget is listed day by day with its total and whether it is under, near or over the daily cap. The date and free budgets are listed newest first. Delete always asks first.
-- **Private:** only the Telegram IDs on my allow-list get an answer, and Telegram's webhook secret is checked on every request.
-- **Shared categories:** the website and the bot read the same list, `static/categories.json`.
-- **Payments from my iPhone, on hold:** see the next section.
-
-<p align="center"><img src="docs/media/telegram-view.webp" width="300" alt="Telegram: View, edit or delete, then Daily budget: the days so far, the budget so far, and one button per day marked under, near or over the cap"><br><sub>View, edit or delete: the Daily budget day by day, against the cap</sub></p>
-
-Here is what happens when I send `25k coffee`:
-
-```mermaid
-sequenceDiagram
-    actor Me
-    participant TG as Telegram
-    participant W as Webhook on Vercel
-    participant DB as Supabase
-
-    Me->>TG: 25k coffee
-    TG->>W: POST /telegram/webhook
-    W->>W: Check Telegram secret header
-    W->>W: Check my Telegram ID is on the allow-list
-    W->>W: Read amount 25,000 and remark coffee
-    W->>DB: Remember this unfinished chat in bot_pending
-    W-->>TG: Which budget? with buttons
-    TG-->>Me: Daily, Date, Free to use
-    Me->>TG: Tap a budget, a category, then a date
-    TG->>W: One callback per tap
-    W-->>TG: Acknowledge the tap right away
-    W->>DB: Load data, add the expense, save with the revision check
-    W->>DB: Clear the unfinished chat
-    W-->>TG: Saved
-    TG-->>Me: Confirmation
-```
-
-Anyone who is not on the allow-list only gets "This bot is private" and their own Telegram ID, so I can add my partner later.
-
-There are two ways to add spending, and both end in the same place:
-
-```mermaid
-flowchart TD
-    START(["Message to the bot"]) --> Q{"Starts with an amount?"}
-    Q -- "yes: 25000 lunch" --> QA["Amount and remark are known"]
-    Q -- "no: /menu" --> MENU["Menu<br/>Add spending, or View, edit or delete"]
-    MENU --> AS["Add spending"]
-    QA --> BUD["Choose budget"]
-    AS --> BUD
-    BUD --> CAT["Choose category<br/>A to Z, Other last"]
-    CAT --> DT["Choose date<br/>Today, Yesterday or a calendar"]
-    DT --> K{"Amount known?"}
-    K -- "yes" --> SAVED["Saved to the newest cycle"]
-    K -- "no" --> ASK["Send the amount and remarks"] --> SAVED
-    MENU --> VIEW["View, edit or delete"]
-    VIEW --> LIST["Daily: days with under, near or over cap<br/>Date and Free: newest first"]
-    LIST --> ENT["Pick an entry<br/>edit category, date, amount or remarks, or delete"]
-
-    classDef step fill:#fff4e0,stroke:#e08a00,color:#222
-    classDef done fill:#e3f6e8,stroke:#2e9d4f,color:#222
-    class QA,MENU,AS,BUD,CAT,DT,ASK,VIEW,LIST,ENT step
-    class SAVED done
-```
-
-### Payments from my iPhone wait on hold
-
-I pay almost everything with the GoPay or Bank Jago app. An iPhone Shortcut automation runs on each GoPay notification (Bank Jago comes later). It only goes on when the notification title says the transfer or payment was successful, so top-ups and promotions are never sent. It sends the notification text, for example `Spending from GoPay: Rp10.000 sent to KOPI SENJA.`, to `POST /api/inbox` with a secret key in the `X-Inbox-Key` header (the bot shows the set-up with `/shortcut`). The site reads the app and the amount (Indonesian `10.000,50` or English `10,000.50`), keeps only the notification body as the remarks (no `Spending from GoPay:` prefix), puts the payment **on hold** and has the bot message me straight away:
-
-- **Add now:** choose the budget and the category; the date (the day of the payment), the amount and the remarks are filled in, and a last **Check and save** screen lets me change any of them.
-- **Later:** it stays on hold. The menu shows **On hold (n)** (also `/onhold`) until the list is empty, so a busy day can be cleared in the evening. Typing spending by hand works as before.
-- **Not spending:** for top-ups and transfers between my own accounts; it asks first and adds nothing.
-
-On-hold payments are stored apart from the finance data (in the bot's `bot_pending` table), so a new payment never changes the data revision or interrupts an open website tab. The same notification sent twice within a minute counts once, and a double tap on Save cannot add a payment twice.
-
-```mermaid
-sequenceDiagram
-    actor Me
-    participant SC as iPhone Shortcut
-    participant S as Server on Vercel
-    participant DB as Supabase
-    participant TG as Telegram bot
-
-    Me->>Me: Pay with GoPay or Jago
-    SC->>S: POST /api/inbox with the notification text and the key
-    S->>S: Check the key, read the app and the amount
-    S->>DB: Add to the on-hold list
-    S->>TG: New payment, with Add now, Later and Not spending
-    TG-->>Me: Message
-    Me->>TG: Add now, budget, category, Save
-    TG->>DB: Add the expense, remove it from on hold
-```
-
-### How the finance summary picture gets to Telegram
-
-The diagram depends on live prices that only the browser has, so the browser draws the picture and the bot only passes it on. That means the picture is only as new as the last time the website was open, which is why the caption shows when it was taken. To keep phones smooth, a phone only draws the picture when the page is hidden or after 45 seconds without a touch.
-
-```mermaid
-sequenceDiagram
-    participant B as Browser, site open
-    participant S as Server
-    participant DB as Supabase snapshot table
-    participant TG as Telegram bot
-    actor Me
-
-    B->>B: Draw the Dashboard diagram as a PNG
-    B->>S: Upload the picture, only if it changed
-    S->>DB: Keep one picture with its time and data revision
-    Me->>TG: Finance summary
-    TG->>DB: Read the picture
-    TG-->>Me: Photo with the time it was taken
-    Note over B,DB: A picture from an older tab never replaces a newer one
-    Note over TG,Me: If the data changed since, the caption says to open the website
-```
-
-Safari (iPhone and Mac) draws a few styles wrongly inside such a picture: rounded corners, soft shadows, and anything past two thirds of the width at a 1.5x scale. So in Safari the picture swaps those for forms it draws correctly. The same drawing powers the **Copy as image** button on the website. When the privacy eye is on, the copied picture has dots instead of numbers. The picture for the bot always has the real numbers, and only the people on the allow-list can ask for it.
-
-The bot runs as a webhook on the same Vercel deployment (`/telegram/webhook`, code in `telegram_bot.py`). It shares the data, the rules and the category list with the website, and Vercel runs in Singapore, next to the database, to keep every tap fast. To try it locally without a webhook, run `tools/telegram_poll.py`.
-
-### How the Mini App signs in
-
-The Mini App is the same website, opened by Telegram instead of a browser (see it [above](#the-whole-app-inside-telegram)). Telegram passes along who opened it, signed with the bot's token, so nobody can fake it.
-
-```mermaid
-sequenceDiagram
-    actor Me
-    participant T as Telegram app
-    participant S as Server on Vercel
-
-    Me->>T: Tap Open app
-    T->>S: Open /telegram/app
-    Note over T: Telegram adds my ID, the time and a signature
-    T->>S: POST /auth/telegram with the signed data
-    S->>S: Check the signature, its age (1 hour at most) and the allow-list
-    alt Allowed
-        S-->>T: Session cookie, then the normal site with the numbers hidden
-    else Forged, too old or not on the list
-        S-->>T: Refused, no data is sent
-    end
-```
-
-Phones behave a little differently inside Telegram, so the site adapts:
-
-- **Copy as image:** Telegram on Android does not let a page copy pictures, so there the bot sends the picture to my own chat instead.
-- **Salary slips:** phones cannot ask for a PDF's password inside a page, so PDF.js draws the slip, with its own password box and tap to zoom.
-- **Telegram in a desktop browser** cannot keep the sign-in, so it shows a link to the website.
-
-To switch the button on, run `uv run python tools/telegram_poll.py miniapp https://<your site>/telegram/app`; `miniapp off` brings the command menu back.
-
 ## How it is built
 
 | Part | Choice |
 |---|---|
 | Backend | Python and Flask |
-| Frontend | Plain HTML, CSS and JavaScript (no framework, no build step) |
+| Frontend | HTML, CSS and TypeScript in strict mode, no framework. The JavaScript made from it is in the repo too, so nothing has to be built to run or deploy the site |
 | Design | A "liquid glass" look with bank brand colors and Fluent UI System Icons |
 | Stock prices | Yahoo Finance through `yfinance` |
 | Gold prices | Treasury's live feed (WebSocket) and price history, with a Yahoo estimate as a backup |
 | Charts and pictures | Chart.js for the charts, html-to-image for the diagram picture |
 | Database | Supabase Postgres on the live site, a local JSON file when running on my laptop |
 | Login | Google sign-in with an allow-list, plus a password as a backup; automatic inside Telegram |
-| Bot | Telegram Bot API through a webhook, plus the site as a Telegram Mini App |
+| Telegram | Bot API through a webhook, an iPhone Shortcut for GoPay payments, and the site as a Mini App |
 | Hosting | Vercel (every push to `main` deploys automatically) |
 | Python tooling | [uv](https://docs.astral.sh/uv/) |
 
@@ -533,6 +530,15 @@ uv run python app.py
 ```
 
 Then open http://127.0.0.1:5000. On a fresh clone the app starts with an empty cycle, so you can enter your own salary and budgets.
+
+The page's code is TypeScript, in `ui/`. To change it you also need [Node.js](https://nodejs.org) 22.13 or newer:
+
+```bash
+cd ui
+npm install      # once
+npm run build    # checks the types, then writes static/js/
+npm run watch    # the same, after every save
+```
 
 To use the login and the database, set these environment variables (a local `.env` file works):
 
@@ -553,11 +559,13 @@ To use the login and the database, set these environment variables (a local `.en
 app.py              Flask app: pages, API, login, price cache, bot webhook
 telegram_bot.py     The Telegram bot
 templates/          Login page, the app shell and the Mini App's opening page
-static/js/app.js    All app logic and views
-static/js/charts.js The two Dashboard charts
-static/js/snapshot.js  Copy as image, and the picture the bot sends
-static/js/demo.js   Random demo data and simulated prices
-static/js/telegram.js  Fits the site to Telegram's window (Mini App only)
+ui/app.ts           All app logic and views
+ui/charts.ts        The two Dashboard charts
+ui/snapshot.ts      Copy as image, and the picture the bot sends
+ui/demo.ts          Random demo data and simulated prices
+ui/telegram.ts      Fits the site to Telegram's window (Mini App only)
+ui/types.d.ts       The shape of all the data: cycles, budgets, stocks, gold, charts
+static/js/          The JavaScript made from ui/ (never edited by hand)
 static/css/         The whole theme, including every responsive rule
 static/categories.json  The category list shared by the site and the bot
 tools/              Helper scripts (icon builder, database import, backup, local bot polling, README pictures)

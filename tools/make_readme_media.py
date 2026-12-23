@@ -1,7 +1,7 @@
 """Make every picture and animation in the README (docs/media/) from the guest demo's random data, never real data.
 
     uv run --with playwright --with pillow python tools/make_readme_media.py              # everything
-    uv run --with playwright --with pillow python tools/make_readme_media.py miniapp      # only some parts: site (also the chats and the hero), tour, miniapp
+    uv run --with playwright --with pillow python tools/make_readme_media.py miniapp      # only some parts: site (also the phones, the chats and the hero), phones, tour, miniapp
     (once: uv run --with playwright playwright install chromium)
 
 What it does:
@@ -150,13 +150,13 @@ async def website(browser, url):
 
 
 async def phones(browser, url):
-    """Three phone screens, in the same phone frame as the chats: no shadow and no space around them, so they line up in the README's table."""
+    """The four pages on a phone, in the same phone frame as the chats: no shadow and no space around them, so they line up in the README's table."""
     print("Phone screenshots")
     ctx, page = await open_demo(browser, url, viewport={"width": 393, "height": 880}, device_scale_factor=2, is_mobile=True, has_touch=True)
     # the room an iPhone keeps free for its clock (top) and its home line (bottom); the site leaves it by itself on a real phone
     await page.add_style_tag(content="body{padding-top:46px} .navs{bottom:28px !important}")
     pages = {}
-    for name, tab, sub in (("dashboard", "dash", None), ("spending", "spend", "daily"), ("wealth", "wealth", "stocks")):
+    for name, tab, sub in (("dashboard", "dash", None), ("spending", "spend", "daily"), ("wealth", "wealth", "stocks"), ("cycles", "cycles", None)):
         await go(page, tab, sub, wait=1800)
         pages[name] = uri(await page.screenshot(), "JPEG")
     await ctx.close()
@@ -518,11 +518,6 @@ async def miniapp(browser, url, tmp):
     spend, nav_wealth = await shot(), await middle('.nav[data-t="wealth"]')
     await go(page, "wealth", "stocks", wait=1800)
     wealth, nav_dash = await shot(), await middle('.nav[data-t="dash"]')
-    await go(page, "dash", wait=1500)
-    await page.locator(".slipb").first.tap()   # a salary slip, drawn by PDF.js as on a real phone (the demo's made-up slip)
-    await page.wait_for_selector(".slipp canvas")
-    await page.wait_for_timeout(500)
-    slip = await shot()
     state = json.loads(await page.evaluate("JSON.stringify(S)"))
     await ctx.close()
 
@@ -544,10 +539,7 @@ async def miniapp(browser, url, tmp):
 
     imgs = [await draw(over, tap) for over, tap, _ in f]
     imgs[0].save(OUT / "miniapp-open.webp", "WEBP", save_all=True, append_images=imgs[1:], duration=[ms for *_, ms in f], loop=0, quality=84, method=6)
-    (await draw(mini_html(spend))).save(OUT / "miniapp-spending.webp", "WEBP", quality=90, method=6)
-    (await draw(mini_html(slip))).save(OUT / "miniapp-slip.webp", "WEBP", quality=90, method=6)
-    for n in ("open", "spending", "slip"):
-        print(f"  miniapp-{n}.webp: {(OUT / f'miniapp-{n}.webp').stat().st_size // 1024} KB")
+    print(f"  miniapp-open.webp: {(OUT / 'miniapp-open.webp').stat().st_size // 1024} KB")
     await ctx.close()
 
 
@@ -592,8 +584,8 @@ body{{width:1600px;height:900px;overflow:hidden;background-color:#eef1f9;font-fa
 
 async def main():
     parts = set(sys.argv[1:]) or {"site", "tour", "miniapp"}
-    if parts - {"site", "tour", "miniapp"}:
-        sys.exit("Parts: site, tour, miniapp (none = everything)")
+    if parts - {"site", "phones", "tour", "miniapp"}:
+        sys.exit("Parts: site (with the phones), phones, tour, miniapp (none = everything)")
     if "tour" in parts and not shutil.which("ffmpeg"):
         sys.exit("ffmpeg is needed for the tour animation (brew install ffmpeg)")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -606,6 +598,8 @@ async def main():
                 phone = await phones(browser, url)
                 stills = await telegram(browser, bot_scenes(state, summary_png, tmp), summary_png)
                 await hero(browser, shots["dashboard"], phone["dashboard"], stills["summary"])
+            elif "phones" in parts:
+                await phones(browser, url)
             if "tour" in parts:
                 await tour(browser, url, tmp)
             if "miniapp" in parts:
