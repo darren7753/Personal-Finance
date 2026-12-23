@@ -70,7 +70,7 @@ if GOOGLE_ENABLED:
 
 @app.before_request
 def require_login():
-    if request.endpoint in ("static", "login", "auth_google", "auth_callback", "guest", "telegram_webhook", "inbox"):  # the webhook and the inbox check their own secret
+    if request.endpoint in ("static", "login", "auth_google", "auth_callback", "guest", "telegram_webhook", "telegram_app", "auth_telegram", "inbox"):  # the Telegram routes and the inbox check their own secret
         return None
     if not SITE_PASSWORD and not GOOGLE_ENABLED:
         if ON_VERCEL:  # never serve finance data publicly without a login
@@ -129,6 +129,28 @@ def auth_callback():
     return redirect(url_for("login", error="denied"))
 
 
+@app.get("/telegram/app")
+def telegram_app():
+    """What the bot's "Open app" button opens (Telegram Mini App): an empty page that signs the visitor in, then goes to the site."""
+    return render_template("telegram.html")
+
+
+@app.post("/auth/telegram")
+def auth_telegram():
+    """Sign in with the launch data Telegram signs with the bot's token. Only the IDs in TELEGRAM_ALLOWED_IDS get a session."""
+    body = request.get_json(silent=True)
+    uid = telegram_bot.miniapp_user(body.get("initData") if isinstance(body, dict) else None)
+    if uid is None:
+        if session.get("ok") and session.get("tg"):   # "Reload page" in Telegram sends the old launch data again; the session is still good
+            return jsonify(ok=True)
+        return jsonify(error="expired"), 403
+    session.clear()   # another Telegram account on the same phone must not get the previous one's session
+    if not telegram_bot.allowed(uid):
+        return jsonify(error="denied"), 403
+    session["ok"] = session["tg"] = True   # not permanent: every opening signs in again anyway
+    return jsonify(ok=True)
+
+
 @app.post("/guest")
 def guest():
     if not GUEST_DEMO:
@@ -181,9 +203,10 @@ def slip(ym):
 
 @app.get("/")
 def index():
-    is_guest = bool(session.get("guest"))
-    # the Log out button only makes sense when the site has a login (not in plain local use) or in demo mode
-    return render_template("index.html", can_logout=bool(SITE_PASSWORD or GOOGLE_ENABLED) or is_guest, guest=is_guest)
+    is_guest, in_telegram = bool(session.get("guest")), bool(session.get("tg"))
+    # the Log out button only makes sense when the site has a login (not in plain local use) or in demo mode; inside Telegram the next opening would sign in again
+    can_logout = (bool(SITE_PASSWORD or GOOGLE_ENABLED) or is_guest) and not in_telegram
+    return render_template("index.html", can_logout=can_logout, guest=is_guest, telegram=in_telegram)
 
 
 # ---------- storage: Postgres (Supabase) when DATABASE_URL is set, otherwise local files ----------

@@ -442,6 +442,8 @@ Safari (iPhone and Mac) draws a few styles wrongly inside such a picture: rounde
 
 The bot runs as a webhook on the same Vercel deployment (`/telegram/webhook`, code in `telegram_bot.py`). It shares the data, the rules and the category list with the website, and Vercel runs in Singapore, next to the database, to keep every tap fast. To try it locally without a webhook, run `tools/telegram_poll.py`.
 
+The whole website also opens inside Telegram as a **Mini App**, from an **Open app** button beside the message box. There is no login screen: Telegram signs who opened it, the server checks that signature with the bot's token, and only the people on the allow-list get in. It always opens with the numbers hidden. `tools/telegram_poll.py miniapp <https address>/telegram/app` turns the button on, and `miniapp off` turns it off.
+
 ## How it is built
 
 | Part | Choice |
@@ -453,7 +455,7 @@ The bot runs as a webhook on the same Vercel deployment (`/telegram/webhook`, co
 | Gold prices | Treasury's live feed (WebSocket) and price history, with a Yahoo estimate as a backup |
 | Charts and pictures | Chart.js for the charts, html-to-image for the diagram picture |
 | Database | Supabase Postgres on the live site, a local JSON file when running on my laptop |
-| Login | Google sign-in with an allow-list, plus a password as a backup |
+| Login | Google sign-in with an allow-list, plus a password as a backup; automatic inside Telegram |
 | Bot | Telegram Bot API through a webhook |
 | Hosting | Vercel (every push to `main` deploys automatically) |
 | Python tooling | [uv](https://docs.astral.sh/uv/) |

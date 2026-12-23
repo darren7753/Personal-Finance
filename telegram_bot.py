@@ -14,7 +14,9 @@ import json
 import os
 import re
 import threading
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zlib
 from datetime import date, datetime, timedelta, timezone
@@ -54,6 +56,39 @@ def secret():
 
 def verify(header):
     return enabled() and hmac.compare_digest(header or "", secret())
+
+
+MINIAPP_MAX_AGE = 3600   # seconds: older launch data is refused, so a copied link stops working
+
+
+def miniapp_user(init_data):
+    """Check the launch data Telegram gives the Mini App (https://core.telegram.org/bots/webapps). Returns the Telegram user ID,
+    or None when it is forged, too old or incomplete. The caller still has to check the ID with `allowed()`."""
+    if not enabled() or not isinstance(init_data, str) or len(init_data) > 8000:
+        return None
+    fields = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
+    given = fields.pop("hash", "")
+    text = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    key = hmac.new(b"WebAppData", _cfg["token"].encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(hmac.new(key, text.encode(), hashlib.sha256).hexdigest().encode(), given.encode()):
+        return None
+    try:
+        if not -300 <= time.time() - int(fields["auth_date"]) <= MINIAPP_MAX_AGE:   # 5 minutes of slack for clocks that differ
+            return None
+        return int(json.loads(fields["user"])["id"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def allowed(uid):
+    return enabled() and uid in _cfg["allowed"]
+
+
+def set_app_button(url):
+    """Put "Open app" beside the message box, only in the chats of the allowed users (a private chat has the user's own ID).
+    url=None puts the normal command menu back. Returns {user ID: Telegram's answer}."""
+    button = {"type": "web_app", "text": "Open app", "web_app": {"url": url}} if url else {"type": "commands"}
+    return {uid: api("setChatMenuButton", chat_id=uid, menu_button=button) for uid in sorted(_cfg["allowed"])}
 
 
 # ---------- Telegram API ----------

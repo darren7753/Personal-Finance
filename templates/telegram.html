@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" class="booting">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>darren's finance</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<style>#boot{padding:24px;text-align:center} #boot a{color:inherit;pointer-events:auto}</style>
+</head>
+<body>
+<div id="boot" role="status"><div class="spin"></div><div class="lt">Loading your finances</div></div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="{{ url_for('static', filename='js/telegram.js') }}"></script>
+<script>
+(async () => {
+  const say = html => { document.querySelector('.spin').remove(); document.querySelector('.lt').innerHTML = html; };
+  const site = '<a href="/" target="_blank" rel="noopener">Open the website</a>';
+  const initData = window.Telegram && Telegram.WebApp ? Telegram.WebApp.initData : '';
+  if (window.self !== window.top) return say('This does not work in Telegram for the browser. ' + site + ' instead.');   // a page in a frame cannot keep the sign-in cookie
+  if (!initData) return say('Open this from the button in the Telegram bot. ' + site + ' instead.');
+  try {
+    const r = await fetch('/auth/telegram', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({initData})});
+    if (r.ok) {
+      try { localStorage.setItem('dfHide', '1'); } catch (e) {}   // every opening from Telegram starts with the numbers hidden (the eye button shows them)
+      return location.replace('/');
+    }
+    const why = (await r.json().catch(() => ({}))).error;
+    say(why === 'denied' ? 'This Telegram account is not allowed to use this app.' : 'The sign-in has expired. Close this and open it again from the bot.');
+  } catch (e) { say('Could not connect. Close this and open it again from the bot.'); }
+})();
+</script>
+</body>
+</html>

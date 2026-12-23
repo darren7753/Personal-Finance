@@ -4,6 +4,8 @@
     uv run python tools/telegram_poll.py setup      # set the bot's menu commands and description
     uv run python tools/telegram_poll.py webhook https://darrens-finance.vercel.app/telegram/webhook   # go live
     uv run python tools/telegram_poll.py unhook     # back to polling
+    uv run python tools/telegram_poll.py miniapp https://darrens-finance.vercel.app/telegram/app   # show the "Open app" button
+    uv run python tools/telegram_poll.py miniapp off   # put the command menu back
 
 Telegram allows either a webhook or polling, never both: while the webhook is set, polling does not work.
 With no DATABASE_URL in .env this writes to the local sandbox data (data/state.json), not the live data.
@@ -38,6 +40,12 @@ def main():
         r = bot.api("setWebhook", url=sys.argv[2], secret_token=bot.secret(), allowed_updates=["message", "callback_query"],
                     drop_pending_updates=True)
         print(r.get("ok"), r.get("description", ""))
+    elif cmd == "miniapp":   # works with the webhook on; it only changes the button beside the message box
+        url = sys.argv[2] if len(sys.argv) > 2 else ""
+        if url != "off" and not url.startswith("https://"):
+            sys.exit("Give the https address of /telegram/app, or off.")
+        for uid, r in bot.set_app_button(None if url == "off" else url).items():
+            print(uid, r.get("ok"), r.get("description", ""))
     elif cmd == "unhook":
         print(bot.api("deleteWebhook").get("ok"))
     else:
