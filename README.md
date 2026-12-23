@@ -55,7 +55,18 @@ and the whole site as a Telegram Mini App.
 
 The same app on a phone: KPI cards become rows, the diagram scrolls sideways, and a bottom bar replaces the sidebar.
 
-<p align="center"><img src="docs/media/phones.webp" width="700" alt="Three phone screens: Dashboard, Spending and Wealth"></p>
+<table>
+<tr>
+<td width="33%" align="center"><img src="docs/media/phone-dashboard.webp" alt="The Dashboard on a phone"></td>
+<td width="33%" align="center"><img src="docs/media/phone-spending.webp" alt="The Spending page on a phone"></td>
+<td width="33%" align="center"><img src="docs/media/phone-wealth.webp" alt="The Wealth page on a phone"></td>
+</tr>
+<tr>
+<td align="center"><b>Dashboard</b><br><sub>The salary, what went out, what is left, and the diagram</sub></td>
+<td align="center"><b>Spending</b><br><sub>Every budget, with what is spent and what is left</sub></td>
+<td align="center"><b>Wealth</b><br><sub>Cash saving, stocks and gold in one place</sub></td>
+</tr>
+</table>
 
 ## The Telegram bot in action
 

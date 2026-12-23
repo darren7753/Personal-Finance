@@ -150,12 +150,26 @@ async def website(browser, url):
 
 
 async def phones(browser, url):
+    """Three phone screens, in the same phone frame as the chats: no shadow and no space around them, so they line up in the README's table."""
     print("Phone screenshots")
-    ctx, page = await open_demo(browser, url, viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True)
-    out = {}
-    for name, tab, sub in (("dash", "dash", None), ("spend", "spend", "daily"), ("wealth", "wealth", "stocks")):
+    ctx, page = await open_demo(browser, url, viewport={"width": 393, "height": 880}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    # the room an iPhone keeps free for its clock (top) and its home line (bottom); the site leaves it by itself on a real phone
+    await page.add_style_tag(content="body{padding-top:46px} .navs{bottom:28px !important}")
+    pages = {}
+    for name, tab, sub in (("dashboard", "dash", None), ("spending", "spend", "daily"), ("wealth", "wealth", "stocks")):
         await go(page, tab, sub, wait=1800)
-        out[name] = await page.screenshot()
+        pages[name] = uri(await page.screenshot(), "JPEG")
+    await ctx.close()
+    ctx = await browser.new_context(viewport={"width": 420, "height": 880}, device_scale_factor=2)
+    page = await ctx.new_page()
+    out = {}
+    for name, src in pages.items():
+        await page.set_content(tg_html([], "", "", over=f'<img class="full" src="{src}">').replace('class="phone app"', 'class="phone site"'))
+        await page.wait_for_timeout(100)
+        im = Image.open(io.BytesIO(await page.locator(".phone").screenshot(omit_background=True))).convert("RGBA")
+        out[name] = im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS)
+        out[name].save(OUT / f"phone-{name}.webp", "WEBP", quality=90, method=6)
+        print(f"  phone-{name}.webp: {(OUT / f'phone-{name}.webp').stat().st_size // 1024} KB")
     await ctx.close()
     return out
 
@@ -377,6 +391,8 @@ body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,'SF Pro
 .mhead i{width:36px;height:36px;border-radius:50%;background:rgba(120,125,145,.16);display:grid;place-items:center}
 .mini img{display:block;width:366px;height:712px}
 .touch{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(27,32,51,.28);border:2px solid rgba(255,255,255,.75);z-index:6}
+.full{position:absolute;left:0;top:0;width:366px;height:820px;z-index:4}
+.phone.site .home,.phone.site .status,.phone.site .island{z-index:5}.phone.site .status{background:none}
 .phone.app .home{z-index:7}
 .phone.app .status,.phone.app .island{z-index:5}.phone.app .status{background:none;color:#fff}.phone.app .status .sb{filter:invert(1)}
 .field{flex:1;background:#fff;border:.5px solid rgba(0,0,0,.2);border-radius:18px;padding:8px 14px;font-size:16px;color:#c7c7cc}
@@ -547,10 +563,8 @@ def uri(png, fmt="PNG", width=None):
     return f"data:image/{fmt.lower()};base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-async def hero(browser, dash_png, phone_dash_png, tg_still):
+async def hero(browser, dash_png, phone_still, tg_still):
     print("Hero picture")
-    tg = io.BytesIO()
-    tg_still.save(tg, "PNG")
     page_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
 *{{box-sizing:border-box;margin:0}}
 body{{width:1600px;height:900px;overflow:hidden;background-color:#eef1f9;font-family:-apple-system,sans-serif;position:relative;
@@ -561,39 +575,18 @@ body{{width:1600px;height:900px;overflow:hidden;background-color:#eef1f9;font-fa
 .bar i{{width:12px;height:12px;border-radius:50%;display:block}}
 .url{{margin-left:20px;flex:1;max-width:420px;height:24px;border-radius:8px;background:#fff;border:1px solid #e3e6ef;font-size:12.5px;color:#6b7388;display:flex;align-items:center;padding:0 10px}}
 .win img{{display:block;width:100%}}
-.ph{{position:absolute;border-radius:46px;padding:10px;background:#111318;box-shadow:0 40px 80px rgba(30,40,100,.35),inset 0 0 0 2px #2b2f38}}
-.ph img{{display:block;width:100%;border-radius:37px}}
 .tg{{position:absolute;filter:drop-shadow(0 40px 60px rgba(30,40,100,.35))}}
 </style></head><body>
 <div class="win"><div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><div class="url">darrens-finance.vercel.app</div></div>
   <img src="{uri(dash_png, 'JPEG', 2260)}" style="height:760px;object-fit:cover;object-position:top"></div>
-<div class="ph" style="left:1110px;top:150px;width:290px"><img src="{uri(phone_dash_png, 'JPEG', 870)}"></div>
-<div class="tg" style="left:1330px;top:300px;width:250px"><img style="width:100%" src="data:image/png;base64,{base64.b64encode(tg.getvalue()).decode()}"></div>
+<div class="tg" style="left:1110px;top:140px;width:290px"><img style="width:100%" src="{uri(phone_still)}"></div>
+<div class="tg" style="left:1330px;top:300px;width:250px"><img style="width:100%" src="{uri(tg_still)}"></div>
 </body></html>"""
     ctx = await browser.new_context(viewport={"width": 1600, "height": 900}, device_scale_factor=1.5)
     page = await ctx.new_page()
     await page.set_content(page_html)
     await page.wait_for_timeout(300)
     save_webp(await page.screenshot(), "hero.webp", quality=90, width=2400)
-    await ctx.close()
-
-
-async def phone_row(browser, phone_pngs):
-    print("Phone row")
-    imgs = "".join(f'<div class="ph"><img src="{uri(p, "JPEG", 780)}"></div>' for p in phone_pngs)
-    page_html = f"""<!doctype html><html><head><style>*{{margin:0;box-sizing:border-box}}
-body{{display:flex;gap:44px;padding:30px 40px 50px;background:transparent;width:max-content}}
-.ph{{width:300px;border-radius:48px;padding:10px;background:#111318;box-shadow:0 26px 50px rgba(30,40,100,.28),inset 0 0 0 2px #2b2f38}}
-.ph img{{display:block;width:100%;border-radius:39px}}</style></head><body>{imgs}</body></html>"""
-    ctx = await browser.new_context(viewport={"width": 1100, "height": 760}, device_scale_factor=2)
-    page = await ctx.new_page()
-    await page.set_content(page_html)
-    await page.wait_for_timeout(300)
-    png = await page.screenshot(omit_background=True, full_page=True)
-    im = Image.open(io.BytesIO(png))
-    im = im.resize((im.width // 2 * 3 // 2, im.height // 2 * 3 // 2), Image.LANCZOS)
-    im.save(OUT / "phones.webp", "WEBP", quality=88, method=6)
-    print(f"  phones.webp: {im.width}x{im.height}, {(OUT / 'phones.webp').stat().st_size // 1024} KB")
     await ctx.close()
 
 
@@ -611,9 +604,8 @@ async def main():
             if "site" in parts:   # the chats and the hero need the site's data and pictures
                 shots, summary_png, state = await website(browser, url)
                 phone = await phones(browser, url)
-                await phone_row(browser, [phone["dash"], phone["spend"], phone["wealth"]])
                 stills = await telegram(browser, bot_scenes(state, summary_png, tmp), summary_png)
-                await hero(browser, shots["dashboard"], phone["dash"], stills["summary"])
+                await hero(browser, shots["dashboard"], phone["dashboard"], stills["summary"])
             if "tour" in parts:
                 await tour(browser, url, tmp)
             if "miniapp" in parts:
