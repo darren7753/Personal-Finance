@@ -716,7 +716,7 @@ th,th.r{text-align:center}
 .seg.sm{padding:2px;border-radius:12px;gap:1px}.seg.sm button{font-size:11px;padding:4px 10px;border-radius:10px}   /* small version, for the title row of the sell cards */
 @media(max-width:700px){.chartfilter{width:100%}.dcanvas{width:210px;height:210px}.seg button{padding:7px 9px}}
 .charts>*,.chartcard,.tcanvas,.dcanvas{min-width:0}
-.tcanvas canvas{max-width:100%}
+.tcanvas canvas,.dcanvas canvas{max-width:100%}
 .chartbar h2{justify-content:flex-start;gap:12px;align-items:baseline}
 .donutwrap{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:16px}
 .clegend{min-width:0;width:100%;flex:none}

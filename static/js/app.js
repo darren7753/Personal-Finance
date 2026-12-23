@@ -1,14 +1,15 @@
-// If the session expired, send the user to the login page instead of failing silently.
+// If the session expired, send the user to the login page instead of failing silently (inside Telegram: to the page that signs in by itself).
 const _fetch = window.fetch.bind(window);
 window.fetch = async (...args) => {
   const r = await _fetch(...args);
-  if (r.status === 401) { location.href = '/login'; await new Promise(() => {}); }
+  if (r.status === 401) { location.href = inTelegram() ? '/telegram/app' : '/login'; await new Promise(() => {}); }
   return r;
 };
 const inflow = v => v ? '+' + rp(v) : rp(v);
 const outflow = v => v ? '−' + rp(v) : rp(v);
 const rp = n => (n < 0 ? '−' : '') + 'IDR ' + Math.abs(Math.round(n)).toLocaleString('en-US');
 const pc2 = v => Number(v).toFixed(2).replace(/\.00$/, '') + '%';
+const ofSalary = (v, salary) => pc2(salary ? v / salary * 100 : 0) + ' of salary';   // a cycle without a salary yet shows 0%
 const fm = n => 'IDR ' + Math.round(n).toLocaleString('en-US');
 const num = v => Number(String(v).replace(/\D/g, '')) || 0;
 // Stockbit keeps decimals inside (invested = average price x shares) and CUTS them off on screen, never rounds. The Stocks part does the same.
@@ -404,7 +405,7 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   const CG = 28, NH = 80, LV = 50, NW = nwFor(avail), G = '#0a9d58', PAD = DPAD;
   const zoom = fixedAvail ? 1 : zoomFor(avail);   // only on screen: the copied picture is always full size
   if (!fixedAvail) lastFit = fitKey(avail);
-  const pct = v => pc2(v / S * 100) + ' of salary';
+  const pct = v => ofSalary(v, S);
   const X = i => PAD + i * (NW + CG);           // col 0-1 = saving + investments, 1 = fixed, 2-4 = budgets
   const Wd = PAD + 5 * NW + 4 * CG;
   const Y = [0, 1, 2, 3, 4].map(i => i * (NH + LV));
@@ -546,8 +547,8 @@ function dash(k) {
   return `
   <div class="grid g4">
     <div class="pocket bca"><div class="row">${logo('bca')}<div><div class="name">Salary</div></div>${slipBtn(c)}</div><div class="big-num">${rp(S)}</div></div>
-    <div class="pocket expense"><div class="row">${tile('receipt', 'red')}<div><div class="name">Total expenses</div><div class="sub">${pc2(expense / S * 100)} of salary</div></div></div><div class="big-num">${rp(expense)}</div></div>
-    <div class="pocket remain"><div class="row">${tile('moneyhand', 'green')}<div><div class="name">Total remaining</div><div class="sub">${pc2(remaining / S * 100)} of salary</div></div></div><div class="big-num">${rp(remaining)}</div></div>
+    <div class="pocket expense"><div class="row">${tile('receipt', 'red')}<div><div class="name">Total expenses</div><div class="sub">${ofSalary(expense, S)}</div></div></div><div class="big-num">${rp(expense)}</div></div>
+    <div class="pocket remain"><div class="row">${tile('moneyhand', 'green')}<div><div class="name">Total remaining</div><div class="sub">${ofSalary(remaining, S)}</div></div></div><div class="big-num">${rp(remaining)}</div></div>
     <div class="pocket total"><div class="row">${tile('diamond', 'navy')}<div><div class="name">Total wealth</div></div></div><div class="big-num">${rp(wealthTotal)}</div></div>
   </div>
   <h2>Where your salary goes <span class="s">Log real expenses on the Spending page</span></h2>
