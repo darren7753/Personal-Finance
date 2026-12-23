@@ -51,9 +51,9 @@ lic = fetch('https://raw.githubusercontent.com/microsoft/fluentui-system-icons/m
 open(os.path.join(out_dir, 'LICENSE-fluent-icons.txt'), 'w', encoding='utf-8').write(
     'Fluent UI System Icons by Microsoft: https://github.com/microsoft/fluentui-system-icons\nLicensed under the MIT License.\n\n' + (lic or '(see the repository for the license text)'))
 
-js = ['// Generated from Fluent UI System Icons (Microsoft, MIT license). Source files are in static/icons/.',
-      'const FI = ' + json.dumps(table, separators=(',', ':')) + ';',
-      "const icon = (name, style = 'regular', size = 18) => { const i = (FI[name] || {})[style]; if (!i) return '';",
-      "  return `<svg class=\"fi\" width=\"${size}\" height=\"${size}\" viewBox=\"${i.vb}\" fill=\"currentColor\" aria-hidden=\"true\">${i.raw || i.d.map(d => `<path d=\"${d}\"/>`).join('')}</svg>`; };", '']
-open(os.path.join(root, 'static', 'js', 'icons.js'), 'w', encoding='utf-8').write('\n'.join(js))
+ts = ['// Generated from Fluent UI System Icons (Microsoft, MIT license). Source files are in static/icons/.',
+      'const FI: IconTable = ' + json.dumps(table, separators=(',', ':')) + ';',
+      "const icon = (name: string, style: IconStyle = 'regular', size = 18): string => { const i = (FI[name] || {})[style]; if (!i) return '';",
+      "  return `<svg class=\"fi\" width=\"${size}\" height=\"${size}\" viewBox=\"${i.vb}\" fill=\"currentColor\" aria-hidden=\"true\">${i.raw || i.d!.map(d => `<path d=\"${d}\"/>`).join('')}</svg>`; };", '']
+open(os.path.join(root, 'ui', 'icons.ts'), 'w', encoding='utf-8').write('\n'.join(ts))   # then: cd ui && npm run build
 print('icons:', len(table), '| missing:', missing, '| license saved:', bool(lic))

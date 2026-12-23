@@ -1,0 +1,13 @@
+{
+  "name": "darrens-finance",
+  "private": true,
+  "description": "Only for turning the TypeScript in this folder into static/js/. The site itself needs none of this to run.",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node --watch-path=. build.mjs",
+    "check": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "~7.1.2"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  // Only checks the types (npm run check). The JavaScript in static/js/ is written by build.mjs (npm run build).
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "esnext",
+    "lib": ["esnext", "dom", "dom.iterable"],
+    "types": [],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "legacy",
+    "erasableSyntaxOnly": true,
+    "strict": true
+  },
+  "include": ["*.ts"]
+}

@@ -1,32 +1,32 @@
-// If the session expired, send the user to the login page instead of failing silently (inside Telegram: to the page that signs in by itself).
+/* Made from ui/app.ts by "npm run build". Change that file, not this one. */ // If the session expired, send the user to the login page instead of failing silently (inside Telegram: to the page that signs in by itself).
 const _fetch = window.fetch.bind(window);
-window.fetch = async (...args) => {
+window.fetch = async (...args                          ) => {
   const r = await _fetch(...args);
   if (r.status === 401) { location.href = inTelegram() ? '/telegram/app' : '/login'; await new Promise(() => {}); }
   return r;
 };
-const inflow = v => v ? '+' + rp(v) : rp(v);
-const outflow = v => v ? '−' + rp(v) : rp(v);
-const rp = n => (n < 0 ? '−' : '') + 'IDR ' + Math.abs(Math.round(n)).toLocaleString('en-US');
-const pc2 = v => Number(v).toFixed(2).replace(/\.00$/, '') + '%';
-const ofSalary = (v, salary) => pc2(salary ? v / salary * 100 : 0) + ' of salary';   // a cycle without a salary yet shows 0%
-const fm = n => 'IDR ' + Math.round(n).toLocaleString('en-US');
-const num = v => Number(String(v).replace(/\D/g, '')) || 0;
+const inflow = (v        ) => v ? '+' + rp(v) : rp(v);
+const outflow = (v        ) => v ? '−' + rp(v) : rp(v);
+const rp = (n        )         => (n < 0 ? '−' : '') + 'IDR ' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const pc2 = (v        ) => Number(v).toFixed(2).replace(/\.00$/, '') + '%';
+const ofSalary = (v        , salary        ) => pc2(salary ? v / salary * 100 : 0) + ' of salary';   // a cycle without a salary yet shows 0%
+const fm = (n        ) => 'IDR ' + Math.round(n).toLocaleString('en-US');
+const num = (v         ) => Number(String(v).replace(/\D/g, '')) || 0;
 // Stockbit keeps decimals inside (invested = average price x shares) and CUTS them off on screen, never rounds. The Stocks part does the same.
-const rpT = n => (n < 0 ? '−' : '') + 'IDR ' + Math.trunc(Math.abs(n) + 1e-9).toLocaleString('en-US');
-const fmT = n => 'IDR ' + Math.trunc(Math.abs(n) + 1e-9).toLocaleString('en-US');
-const numDec = (v, d = 2) => { const f = 10 ** d; return Math.round((Number(String(v).replace(/[^\d.]/g, '')) || 0) * f) / f; };   // a number with up to d decimals (2 by default)
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const fmtDate = d => { const dt = new Date(d + 'T00:00'); return dt.toLocaleDateString('en-GB', {weekday: 'short'}) + ', ' + dt.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
-const monthLabel = d => new Date(d + 'T00:00').toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
+const rpT = (n        ) => (n < 0 ? '−' : '') + 'IDR ' + Math.trunc(Math.abs(n) + 1e-9).toLocaleString('en-US');
+const fmT = (n        ) => 'IDR ' + Math.trunc(Math.abs(n) + 1e-9).toLocaleString('en-US');
+const numDec = (v         , d = 2) => { const f = 10 ** d; return Math.round((Number(String(v).replace(/[^\d.]/g, '')) || 0) * f) / f; };   // a number with up to d decimals (2 by default)
+const $ =                                      (s        ) => document.querySelector   (s) ;
+const esc = (s         ) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c] ));
+const fmtDate = (d        ) => { const dt = new Date(d + 'T00:00'); return dt.toLocaleDateString('en-GB', {weekday: 'short'}) + ', ' + dt.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}); };
+const monthLabel = (d        ) => new Date(d + 'T00:00').toLocaleDateString('en-US', {month: 'long', year: 'numeric'});
 
-const newEnv = (daily = 0, date = 0) => ({
+const newEnv = (daily = 0, date = 0)       => ({
   daily: {name: 'Daily budget', sub: 'Food & daily expenses', amount: daily, cap: 60000, wallet: 'gopay', icon: 'calday', spends: [], moved: 0},
   date:  {name: 'Date budget', sub: 'Flexible', amount: date, wallet: 'jago', icon: 'heart', spends: [], moved: 0},
   free:  {name: 'Free to use', sub: 'Left after everything', amount: 0, wallet: 'jago', icon: 'balloon', spends: [], moved: 0},
 });
-const DEFAULT = {
+const DEFAULT        = {
   activeId: 'c1',
   // Empty starting point for a brand-new database. Real numbers live only in the database.
   wealth: {stocks: {cash: 0, holdings: []}, gold: {pricePerGram: 0, items: []}, transfers: []},
@@ -38,29 +38,29 @@ const DEFAULT = {
   }],
 };
 
-let S, tab = 'dash';
-const spent = e => e.spends.reduce((a, x) => a + x.amt, 0);
-const left = e => e.amount + (e.carry || 0) - spent(e) - e.moved;
-const cur = () => S.cycles.find(c => c.id === S.activeId);
+let S       , tab      = 'dash';
+const spent = (e     ) => e.spends.reduce((a, x) => a + x.amt, 0);
+const left = (e     ) => e.amount + (e.carry || 0) - spent(e) - e.moved;
+const cur = () => S.cycles.find(c => c.id === S.activeId) ;
 // A cycle with tracked:false only records the salary (the months before tracking started). It has no budgets, no spending and no
 // effect on cash saving, and every page except the dashboard and Pay cycles just says "No tracking yet".
-const untracked = c => c.tracked === false;
-let SLIPS = new Set();   // months (yyyymm) that have a salary slip PDF on the server; empty in demo mode and on the live site
-const slipKey = c => c.payday.slice(0, 7).replace('-', '');
+const untracked = (c       ) => c.tracked === false;
+let SLIPS = new Set        ();   // months (yyyymm) that have a salary slip PDF on the server; empty in demo mode and on the live site
+const slipKey = (c       ) => c.payday.slice(0, 7).replace('-', '');
 
 // per-cycle numbers; savings chain runs through cycles in order
 // a transfer belongs to the latest cycle whose payday is on or before the transfer date
-function cycleOfDate(date) {
+function cycleOfDate(date        ) {
   const tracked = S.cycles.filter(c => !untracked(c));
   let found = tracked[0];
   tracked.forEach(c => { if (c.payday <= date) found = c; });
   return found;
 }
-function calcAll() {
-  let prev = S.basePrevSavings, prevC = null;
+function calcAll()         {
+  let prev = S.basePrevSavings, prevC               = null;
   return S.cycles.map(c => {
     if (untracked(c)) return {c, prev, save: 0, fixedTotal: 0, afterSave: 0, afterFixed: 0, dailyDate: 0, free: 0, moved: 0, transferred: 0, returned: 0, other: 0, income: 0, toStock: 0, toGold: 0, fromStock: 0, fromGold: 0, total: prev, untracked: true};
-    ['daily', 'date', 'free'].forEach(key => { c.env[key].carry = prevC ? Math.max(0, left(prevC.env[key])) : 0; });
+    (['daily', 'date', 'free']         ).forEach(key => { c.env[key].carry = prevC ? Math.max(0, left(prevC.env[key])) : 0; });
     const save = Math.round(c.salary * c.savePct / 100);
     const fixedTotal = c.fixed.reduce((a, x) => a + x.amount, 0);
     const afterSave = c.salary - save, afterFixed = afterSave - fixedTotal;
@@ -71,7 +71,7 @@ function calcAll() {
     // a transfer is money leaving cash saving (investments, other spending) unless `back` is set: then it is a sale coming back in.
     // type 'income' is other money coming straight into cash saving (interest, a gift, a transfer from someone): stored with back:true, counted in `income`
     const trs = ((S.wealth && S.wealth.transfers) || []).filter(t => cycleOfDate(t.date) === c);
-    const sum = f => trs.filter(f).reduce((a, t) => a + t.amount, 0);
+    const sum = (f                          ) => trs.filter(f).reduce((a, t) => a + t.amount, 0);
     const toStock = sum(t => !t.back && t.type === 'stockbit'), toGold = sum(t => !t.back && t.type === 'gold');
     const fromStock = sum(t => t.back && t.type === 'stockbit'), fromGold = sum(t => t.back && t.type === 'gold');
     const other = sum(t => !t.back && t.type === 'expense'), income = sum(t => t.type === 'income'), transferred = toStock + toGold, returned = fromStock + fromGold;
@@ -81,13 +81,13 @@ function calcAll() {
     return k;
   });
 }
-const K = () => calcAll().find(k => k.c.id === S.activeId);
+const K = () => calcAll().find(k => k.c.id === S.activeId) ;
 
 // ---------- our own confirm / message dialogs (never the browser's pop-ups) ----------
 // ask({title, text, ok, danger, icon}) resolves true/false; notify() is the same with a single button.
-let mdlOpen = null;
-function ask(o) {
-  return new Promise(res => {
+let mdlOpen                                = null;
+function ask(o            ) {
+  return new Promise         (res => {
     if (mdlOpen) mdlOpen(false);
     const back = document.createElement('div'); back.className = 'mdl-back';
     const tone = o.danger ? 'danger' : 'cta', ic = o.icon || (o.danger ? 'trash' : 'warning');
@@ -96,11 +96,11 @@ function ask(o) {
       <div class="mdl-t" id="mdlT">${esc(o.title)}</div>${o.text ? `<div class="mdl-x">${esc(o.text)}</div>` : ''}
       <div class="mdl-btns">${o.single ? '' : '<button type="button" class="mdl-cancel">Cancel</button>'}<button type="button" class="mdl-ok ${tone}">${esc(o.ok || 'OK')}</button></div></div>`;
     document.body.appendChild(back);
-    const okB = back.querySelector('.mdl-ok'), cancelB = back.querySelector('.mdl-cancel');
-    const done = v => { document.removeEventListener('keydown', key, true); mdlOpen = null; back.classList.remove('show'); setTimeout(() => back.remove(), 160); res(v); };
-    const key = e => {
+    const okB = back.querySelector                   ('.mdl-ok') , cancelB = back.querySelector                   ('.mdl-cancel');
+    const done = (v         ) => { document.removeEventListener('keydown', key, true); mdlOpen = null; back.classList.remove('show'); setTimeout(() => back.remove(), 160); res(v); };
+    const key = (e               ) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(!!o.single); }
-      else if (e.key === 'Tab') { const b = [...back.querySelectorAll('button')], at = b.indexOf(document.activeElement); e.preventDefault(); b[(at + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); }
+      else if (e.key === 'Tab') { const b = [...back.querySelectorAll('button')], at = b.indexOf(document.activeElement                     ); e.preventDefault(); b[(at + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); }
     };
     mdlOpen = done; document.addEventListener('keydown', key, true);
     okB.onclick = () => done(true); if (cancelB) cancelB.onclick = () => done(false);
@@ -109,9 +109,9 @@ function ask(o) {
     (o.danger && cancelB ? cancelB : okB).focus();   // a delete never has its confirm button focused by default
   });
 }
-const notify = o => ask({...o, single: true, icon: o.icon || 'warning'});
+const notify = (o            ) => ask({...o, single: true, icon: o.icon || 'warning'});
 
-let saveChain = Promise.resolve();
+let saveChain                = Promise.resolve();
 function persist() {
   if (GUEST) return Promise.resolve();   // demo mode: nothing is ever saved
   saveChain = saveChain.then(async () => {
@@ -126,12 +126,12 @@ const commit = () => { sel.clear(); persist(); render(); };
 
 // ---------- render ----------
 const TITLES = {dash: 'Dashboard', wealth: 'Wealth', spend: 'Spending', cycles: 'Pay cycles'};
-let lastView = '', lastTab = '', justOpened = null, keepCharts = false, lastChartSig = '';
+let lastView = '', lastTab = '', justOpened                = null, keepCharts = false, lastChartSig = '';
 function render() {
   const k = K(), c = k.c;
   $('#cycleSel').innerHTML = S.cycles.map(x => `<option value="${x.id}" ${x.id === S.activeId ? 'selected' : ''}>${x.label}</option>`).join('');
   csSyncAll();
-  document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+  document.querySelectorAll             ('.nav').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
   $('#title').textContent = TITLES[tab];
   $('#greet').textContent = `${c.label} cycle · Payday ${fmtDate(c.payday)}`;
   // animate only when the page / cycle / budget tab actually changes, not on every small edit
@@ -144,7 +144,7 @@ function render() {
   keepCharts = false;
   if (oldCharts && sig && sig === lastChartSig) { const n = v.querySelector('.charts'); if (n) { n.replaceWith(oldCharts); keepCharts = true; } }
   lastChartSig = sig;
-  const top = document.querySelector('.top'); top.classList.remove('enter-top'); if (entering) { void top.offsetWidth; top.classList.add('enter-top'); }
+  const top = document.querySelector             ('.top') ; top.classList.remove('enter-top'); if (entering) { void top.offsetWidth; top.classList.add('enter-top'); }
   if (swapping) { const p = v.querySelector('.tabs + *'); if (p) p.classList.add('swap'); }
   decorate(entering);
   viewSave();
@@ -154,8 +154,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The charts sit below the diagram. They are drawn once the page has finished animating in (in the browser's idle time), or
 // earlier if they come near the screen first. Drawing them during the entrance made it stutter (on phones most), and drawing
 // them only when scrolled to made the scroll hitch. When they are on screen at that moment their grow-in animation plays.
-let chartIO = null, chartIdle = null;
-function lazyCharts(animate) {
+let chartIO                              = null, chartIdle      = null;
+function lazyCharts(animate         ) {
   if (chartIO) { chartIO.disconnect(); chartIO = null; }
   clearTimeout(chartIdle);
   const box = document.querySelector('#view .charts'); if (!box) return;
@@ -169,9 +169,9 @@ function lazyCharts(animate) {
   };
   chartIO = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) draw(); }, {rootMargin: '150px 0px'});
   chartIO.observe(box);
-  chartIdle = setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(draw, {timeout: 1500}) : draw()), animate ? 1300 : 0);
+  chartIdle = setTimeout(() => (window.requestIdleCallback            ? requestIdleCallback(draw, {timeout: 1500}) : draw()), animate ? 1300 : 0);
 }
-function decorate(entering) {
+function decorate(entering         ) {
   enhanceDates();
   enhanceSelects();   // before wrapTables: the custom dropdowns change cell widths, and wrapTables measures whether each table fits
   wrapTables();
@@ -179,7 +179,7 @@ function decorate(entering) {
   fitDiagram();
   decorateDiagram();
   if (!keepCharts) lazyCharts(entering);   // dashboard charts (static/js/charts.js); before applyHide so the legend numbers get masked too
-  if (entering && !reduceMotion && !hideNums) document.querySelectorAll('.big-num').forEach(countUp);
+  if (entering && !reduceMotion && !hideNums) document.querySelectorAll             ('.big-num').forEach(countUp);
   applyHide();
   centerTab();
 }
@@ -188,7 +188,7 @@ function decorate(entering) {
 // so category names and logos line up, also between tables such as the days of Daily spending; measured after wrapTables, which
 // can switch a table to smaller text. Pills in hidden tables measure 0 and do not count.
 function equalChips() {
-  const chips = [...document.querySelectorAll('td .cchip')]; if (!chips.length) return;
+  const chips = [...document.querySelectorAll             ('td .cchip')]; if (!chips.length) return;
   chips.forEach(c => { c.style.width = ''; });
   const w = Math.max(79, ...chips.map(c => Math.ceil(c.getBoundingClientRect().width)));
   chips.forEach(c => { c.style.width = w + 'px'; });
@@ -199,28 +199,28 @@ if (document.fonts) document.fonts.ready.then(() => equalChips());   // Nunito c
 // Every table goes inside a scroll box (a wide table scrolls inside its card instead of widening the page). The header row is
 // marked and each cell gets its column name, so on phones the CSS can turn rows into stacked cards ("Date", "Amount", ...).
 function wrapTables() {
-  const later = [];   // writes first (wrap, labels, phone cards), then all the measuring in one go: one layout instead of one per table
-  document.querySelectorAll('#view table').forEach(t => {
-    if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll'; t.parentNode.insertBefore(w, t); w.appendChild(t); }
+  const later                                    = [];   // writes first (wrap, labels, phone cards), then all the measuring in one go: one layout instead of one per table
+  document.querySelectorAll                  ('#view table').forEach(t => {
+    if (!t.parentElement .classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll'; t.parentNode .insertBefore(w, t); w.appendChild(t); }
     const rows = [...t.rows], head = rows.find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH'));   // the day tables have no header row
-    const labels = head ? [...head.cells].map(c => c.textContent.trim()) : [], cols = labels.length || (rows[0] ? rows[0].cells.length : 0);
-    t.style.setProperty('--cols', cols);
-    const box = t.parentElement;
+    const labels = head ? [...head.cells].map(c => c.textContent .trim()) : [], cols = labels.length || (rows[0] ? rows[0].cells.length : 0);
+    t.style.setProperty('--cols', cols                     );
+    const box = t.parentElement ;
     box.classList.remove('tight'); box.classList.toggle('cards', innerWidth <= 700);                                   // phones: every table becomes stacked cards
     t.classList.toggle('empty', !!head && rows.every(r => r === head || (r.cells.length === 1 && r.cells[0].colSpan > 1)));   // nothing in it: no column headings
     if (head) { head.classList.add('hr'); rows.forEach(r => { if (r === head) return; let col = 0; [...r.cells].forEach(c => { if (c.colSpan === 1 && labels[col]) c.dataset.label = labels[col]; col += c.colSpan; }); }); }
     if (!box.classList.contains('cards')) later.push([t, box]);
   });
-  const cut = ([t, box]) => box.scrollWidth > box.clientWidth + 1   // a table that does not fit its card
-    || [...t.querySelectorAll('tr.newrow,tr.editing')].some(r => [...r.querySelectorAll('input:not([type=checkbox]):not([type=hidden]):not(.cs-native),.cs')].some(fieldCut));   // or a squeezed add / edit row
+  const cut = ([t, box]                                 ) => box.scrollWidth > box.clientWidth + 1   // a table that does not fit its card
+    || [...t.querySelectorAll('tr.newrow,tr.editing')].some(r => [...r.querySelectorAll                  ('input:not([type=checkbox]):not([type=hidden]):not(.cs-native),.cs')].some(fieldCut));   // or a squeezed add / edit row
   const tight = later.filter(cut); tight.forEach(([, box]) => box.classList.add('tight'));   // first try smaller text and padding (laptops) ...
   const toCards = tight.filter(cut);                                                        // ... and only then stacked cards
   toCards.forEach(([, box]) => box.classList.remove('tight'));
   toCards.forEach(([, box]) => box.classList.add('cards'));
 }
 // true when a field is too narrow for what it shows: a dropdown whose label is cut, or an input whose value or placeholder does not fit
-const measureCtx = document.createElement('canvas').getContext('2d');
-function fieldCut(e) {
+const measureCtx = document.createElement('canvas').getContext('2d') ;
+function fieldCut(e                  ) {
   if (!e.offsetWidth) return false;
   if (e.classList.contains('cs')) { const l = e.querySelector('.cs-label'); return !!l && l.scrollWidth > l.clientWidth + 1; }
   const txt = e.value || e.placeholder; if (!txt) return false;
@@ -229,68 +229,68 @@ function fieldCut(e) {
 }
 // the tab strip scrolls sideways on phones; keep the selected tab in view
 function centerTab() {
-  document.querySelectorAll('.tabs').forEach(bar => { const on = bar.querySelector('.tab.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; });
+  document.querySelectorAll('.tabs').forEach(bar => { const on = bar.querySelector             ('.tab.on'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; });
 }
 
 // ---------- hide / show all numbers (eye button, shared by every page, remembered between visits) ----------
 let hideNums = localStorage.getItem('dfHide') === '1';
-const maskText = t => t.replace(/IDR [\d,]+/g, 'IDR ••••••').replace(/\d+(?:\.\d+)?%/g, '•••%').replace(/[\d.,]+ (g|shares)\b/g, '•••• $1');
+const maskText = (t        ) => t.replace(/IDR [\d,]+/g, 'IDR ••••••').replace(/\d+(?:\.\d+)?%/g, '•••%').replace(/[\d.,]+ (g|shares)\b/g, '•••• $1');
 function applyHide() {
   document.body.classList.toggle('hide-nums', hideNums);
   const eye = $('#eye'); if (eye) { eye.innerHTML = icon(hideNums ? 'eyeclosed' : 'eye', 'regular', 24); eye.setAttribute('aria-label', hideNums ? 'Show numbers' : 'Hide numbers'); }
   if (!hideNums) return;
   maskIn($('#view'));
-  document.querySelectorAll('#view [data-tip]').forEach(e => { e.dataset.tip = maskText(e.dataset.tip); });
+  document.querySelectorAll             ('#view [data-tip]').forEach(e => { e.dataset.tip = maskText(e.dataset.tip ); });
 }
-function maskIn(root) {   // replace every number under `root` with dots (also used on the copied picture)
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
-  while ((n = w.nextNode())) { const m = maskText(n.nodeValue); if (m !== n.nodeValue) n.nodeValue = m; }
+function maskIn(root      ) {   // replace every number under `root` with dots (also used on the copied picture)
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n             ;
+  while ((n = w.nextNode())) { const m = maskText(n.nodeValue ); if (m !== n.nodeValue) n.nodeValue = m; }
 }
 function toggleEye() { hideNums = !hideNums; localStorage.setItem('dfHide', hideNums ? '1' : '0'); render(); }
 
 // ---------- custom glass dropdown (replaces the browser's own select menu; the real <select> stays hidden inside) ----------
-let csMenu = null, csOpenBtn = null;
+let csMenu                     = null, csOpenBtn                     = null;
 function csClose() { if (csMenu) { csMenu.remove(); csMenu = null; } if (csOpenBtn) { csOpenBtn.classList.remove('open'); csOpenBtn = null; } }
-function csOptIcon(v) { return CATS.includes(v) ? `<span class="cs-ic">${icon(CAT_ICON[v], 'regular', 18)}</span>` : ''; }
-function csSync(sel) {
+function csOptIcon(v        ) { return CATS.includes(v) ? `<span class="cs-ic">${icon(CAT_ICON[v], 'regular', 18)}</span>` : ''; }
+function csSync(sel                   ) {
   const btn = sel.parentElement && sel.parentElement.querySelector('.cs-btn'); if (!btn) return;
   const o = sel.options[sel.selectedIndex];
   btn.innerHTML = `${o ? csOptIcon(o.value) : ''}<span class="cs-label">${o ? esc(o.text) : ''}</span><span class="cs-chev">${icon('chevdown', 'regular', 16)}</span>`;
 }
-function csSyncAll() { document.querySelectorAll('select[data-cs]').forEach(csSync); }
-function csOpen(sel, btn) {
+function csSyncAll() { document.querySelectorAll                   ('select[data-cs]').forEach(csSync); }
+function csOpen(sel                   , btn             ) {
   csClose(); csOpenBtn = btn; btn.classList.add('open');
   const m = document.createElement('div'); m.className = 'cs-menu'; m.setAttribute('role', 'listbox');
   // category menus: the chosen category first, Other last, the rest A to Z (each option keeps its real index in data-i)
   const isCat = [...sel.options].length && [...sel.options].every(o => CATS.includes(o.value));
   const order = [...sel.options].map((o, i) => i);
-  if (isCat) order.sort((a, b) => (b === sel.selectedIndex) - (a === sel.selectedIndex) || (sel.options[a].value === 'Other') - (sel.options[b].value === 'Other') || sel.options[a].text.localeCompare(sel.options[b].text));
-  m.innerHTML = order.map(i => [sel.options[i], i]).map(([o, i]) => `<div class="cs-opt ${i === sel.selectedIndex ? 'on' : ''}" role="option" tabindex="-1" data-i="${i}">${csOptIcon(o.value)}<span class="cs-label">${esc(o.text)}</span>${i === sel.selectedIndex ? `<span class="cs-check">${icon('check', 'filled', 16)}</span>` : ''}</div>`).join('');
+  if (isCat) order.sort((a, b) => ((b === sel.selectedIndex)       ) - ((a === sel.selectedIndex)       ) || ((sel.options[a].value === 'Other')       ) - ((sel.options[b].value === 'Other')       ) || sel.options[a].text.localeCompare(sel.options[b].text));
+  m.innerHTML = order.map((i)                              => [sel.options[i], i]).map(([o, i]) => `<div class="cs-opt ${i === sel.selectedIndex ? 'on' : ''}" role="option" tabindex="-1" data-i="${i}">${csOptIcon(o.value)}<span class="cs-label">${esc(o.text)}</span>${i === sel.selectedIndex ? `<span class="cs-check">${icon('check', 'filled', 16)}</span>` : ''}</div>`).join('');
   document.body.appendChild(m); csMenu = m;
   const r = btn.getBoundingClientRect(), mh = Math.min(m.scrollHeight + 16, 340), below = innerHeight - r.bottom - 14, above = r.top - 14, up = below < mh && above > below;
   m.style.minWidth = Math.max(r.width, 190) + 'px'; m.style.left = Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 190) - 12)) + 'px';
   m.style.maxHeight = Math.max(140, Math.min(340, up ? above : below)) + 'px';
   if (up) { m.style.bottom = (innerHeight - r.top + 6) + 'px'; m.style.transformOrigin = 'bottom'; } else { m.style.top = (r.bottom + 6) + 'px'; }
   requestAnimationFrame(() => m.classList.add('show'));
-  const pick = i => { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', {bubbles: true})); csSync(sel); csClose(); btn.focus(); };
-  m.addEventListener('click', e => { const o = e.target.closest('.cs-opt'); if (o) pick(Number(o.dataset.i)); });
+  const pick = (i        ) => { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', {bubbles: true})); csSync(sel); csClose(); btn.focus(); };
+  m.addEventListener('click', e => { const o = (e.target           ).closest             ('.cs-opt'); if (o) pick(Number(o.dataset.i)); });
   m.addEventListener('keydown', e => {
-    const opts = [...m.querySelectorAll('.cs-opt')], at = opts.indexOf(document.activeElement);
+    const opts = [...m.querySelectorAll             ('.cs-opt')], at = opts.indexOf(document.activeElement               );
     if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(opts.length - 1, at + 1)].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(0, at - 1)].focus(); }
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (at >= 0) pick(Number(opts[at].dataset.i)); }
     else if (e.key === 'Escape' || e.key === 'Tab') { csClose(); btn.focus(); }
   });
-  (m.querySelector('.cs-opt.on') || m.querySelector('.cs-opt')).focus({preventScroll: true});
-  (m.querySelector('.cs-opt.on') || {scrollIntoView() {}}).scrollIntoView({block: 'nearest'});
+  (m.querySelector             ('.cs-opt.on') || m.querySelector             ('.cs-opt')) .focus({preventScroll: true});
+  (m.querySelector('.cs-opt.on') || {scrollIntoView() {}}           ).scrollIntoView({block: 'nearest'});
 }
 function enhanceSelects() {
   csClose();
-  document.querySelectorAll('select:not([data-cs])').forEach(sel => {
+  document.querySelectorAll                   ('select:not([data-cs])').forEach(sel => {
     sel.dataset.cs = '1'; sel.classList.add('cs-native'); sel.tabIndex = -1;
     const wrap = document.createElement('div'), btn = document.createElement('button');
     wrap.className = 'cs'; btn.type = 'button'; btn.className = 'cs-btn'; btn.setAttribute('aria-haspopup', 'listbox');
-    sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(btn); wrap.appendChild(sel);
+    sel.parentNode .insertBefore(wrap, sel); wrap.appendChild(btn); wrap.appendChild(sel);
     btn.addEventListener('click', e => { e.stopPropagation(); csOpenBtn === btn ? csClose() : csOpen(sel, btn); });
     btn.addEventListener('keydown', e => { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); csOpen(sel, btn); } });
     csSync(sel);
@@ -299,12 +299,12 @@ function enhanceSelects() {
 }
 // ---------- custom glass date picker (replaces the browser's own calendar; the real <input type="date"> stays hidden inside, so forms still work) ----------
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const pad2 = n => String(n).padStart(2, '0'), isoOf = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
-function dpSync(inp) {
+const pad2 = (n        ) => String(n).padStart(2, '0'), isoOf = (y        , m        , d        ) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+function dpSync(inp                  ) {
   const btn = inp.parentElement && inp.parentElement.querySelector('.cs-btn'); if (!btn) return;
   btn.innerHTML = `<span class="cs-ic dp-ic">${icon('calendar', 'regular', 18)}</span><span class="cs-label">${inp.value ? esc(fmtDate(inp.value)) : 'Select date'}</span><span class="cs-chev">${icon('chevdown', 'regular', 16)}</span>`;
 }
-function dpOpen(inp, btn) {
+function dpOpen(inp                  , btn             ) {
   csClose(); csOpenBtn = btn; btn.classList.add('open');
   const sel0 = inp.value || today(), sy = Number(sel0.slice(0, 4)), sm = Number(sel0.slice(5, 7));
   let vy = sy, vm = sm - 1;
@@ -323,9 +323,9 @@ function dpOpen(inp, btn) {
   draw();
   m.addEventListener('click', e => {
     e.stopPropagation();   // the month buttons are replaced while drawing, so the page-level "click outside" handler must not see them
-    const nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-d]');
+    const nav = (e.target           ).closest             ('[data-nav]'), day = (e.target           ).closest             ('[data-d]');
     if (nav) { vm += Number(nav.dataset.nav); if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } draw(); }
-    else if (day) { inp.value = day.dataset.d; inp.dispatchEvent(new Event('input', {bubbles: true})); inp.dispatchEvent(new Event('change', {bubbles: true})); dpSync(inp); csClose(); btn.focus(); }
+    else if (day) { inp.value = day.dataset.d ; inp.dispatchEvent(new Event('input', {bubbles: true})); inp.dispatchEvent(new Event('change', {bubbles: true})); dpSync(inp); csClose(); btn.focus(); }
   });
   m.addEventListener('keydown', e => { if (e.key === 'Escape') { csClose(); btn.focus(); } });
   const r = btn.getBoundingClientRect(), W = 300, mh = m.scrollHeight, below = innerHeight - r.bottom - 14, above = r.top - 14, up = below < mh && above > below;
@@ -333,33 +333,33 @@ function dpOpen(inp, btn) {
   m.style.maxHeight = Math.max(240, up ? above : below) + 'px';
   if (up) { m.style.bottom = (innerHeight - r.top + 6) + 'px'; m.style.transformOrigin = 'bottom'; } else { m.style.top = (r.bottom + 6) + 'px'; }
   requestAnimationFrame(() => m.classList.add('show'));
-  (m.querySelector('.dp-day.on') || m.querySelector('.dp-day.today') || m.querySelector('.dp-day')).focus({preventScroll: true});
+  (m.querySelector             ('.dp-day.on') || m.querySelector             ('.dp-day.today') || m.querySelector             ('.dp-day')) .focus({preventScroll: true});
 }
 function enhanceDates() {
-  document.querySelectorAll('input[type=date]:not([data-dp])').forEach(inp => {
+  document.querySelectorAll                  ('input[type=date]:not([data-dp])').forEach(inp => {
     inp.dataset.dp = '1'; inp.classList.add('cs-native'); inp.tabIndex = -1;
     const wrap = document.createElement('div'), btn = document.createElement('button');
     wrap.className = 'cs dp'; wrap.style.cssText = inp.getAttribute('style') || ''; inp.removeAttribute('style');   // the field's own sizing (flex, width, margin) moves to the wrapper
     btn.type = 'button'; btn.className = 'cs-btn'; btn.setAttribute('aria-haspopup', 'dialog');
-    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(btn); wrap.appendChild(inp);
+    inp.parentNode .insertBefore(wrap, inp); wrap.appendChild(btn); wrap.appendChild(inp);
     btn.addEventListener('click', e => { e.stopPropagation(); csOpenBtn === btn ? csClose() : dpOpen(inp, btn); });
     btn.addEventListener('keydown', e => { if (['ArrowDown', 'Enter', ' '].includes(e.key)) { e.preventDefault(); dpOpen(inp, btn); } });
     dpSync(inp);
   });
 }
-document.addEventListener('click', e => { if (csMenu && !csMenu.contains(e.target)) csClose(); });
+document.addEventListener('click', e => { if (csMenu && !csMenu.contains(e.target        )) csClose(); });
 let csW = innerWidth;   // phones fire `resize` when the keyboard or address bar moves; only a width change should close the menu
 addEventListener('resize', () => { if (innerWidth !== csW) { csW = innerWidth; csClose(); } });
-addEventListener('scroll', e => { if (csMenu && e.target instanceof Node && (csMenu.contains(e.target) || e.target.id === 'trendScroll')) return; csClose(); }, true);
-function countUp(el) {
-  const m = el.textContent.trim().match(/^(−?)IDR ([\d,]+)$/); if (!m) return;
+addEventListener('scroll', e => { if (csMenu && e.target instanceof Node && (csMenu.contains(e.target) || (e.target           ).id === 'trendScroll')) return; csClose(); }, true);
+function countUp(el             ) {
+  const m = el.textContent .trim().match(/^(−?)IDR ([\d,]+)$/); if (!m) return;
   const target = Number(m[2].replace(/,/g, '')), sign = m[1], t0 = performance.now(), dur = 900;
-  const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+  const step = (t        ) => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
     el.textContent = sign + 'IDR ' + Math.round(target * e).toLocaleString('en-US'); if (p < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
 
-function logo(w) { return `<img class="logo" src="/static/logos/${w}.${w === 'treasury' ? 'png' : 'svg'}">`; }
+function logo(w        ) { return `<img class="logo" src="/static/logos/${w}.${w === 'treasury' ? 'png' : 'svg'}">`; }
 
 const BANK = {bca: '#0060AF', jago: '#FFB020', gopay: '#00AED5', fixed: '#ff2d55'};
 
@@ -371,26 +371,26 @@ const BANK = {bca: '#0060AF', jago: '#FFB020', gopay: '#00AED5', fixed: '#ff2d55
 let diagAvail = 0, lastFit = '';
 const DPAD = 22;   // room at the left of the diagram for the purple Total wealth frame
 const MIN_NW = 172, MIN_ZOOM = .75;   // 172 px is the narrowest node that still fits a 9-digit amount, or a budget name next to its logo
-const nwFor = avail => Math.max(MIN_NW, Math.min(300, Math.floor((avail - DPAD - 4 * 28) / 5)));
-const zoomFor = avail => { const z = avail / (DPAD + 5 * nwFor(avail) + 4 * 28); return z >= 1 || z < MIN_ZOOM ? 1 : Math.floor(z * 1000) / 1000; };
-const fitKey = avail => nwFor(avail) + '/' + zoomFor(avail);
+const nwFor = (avail        ) => Math.max(MIN_NW, Math.min(300, Math.floor((avail - DPAD - 4 * 28) / 5)));
+const zoomFor = (avail        ) => { const z = avail / (DPAD + 5 * nwFor(avail) + 4 * 28); return z >= 1 || z < MIN_ZOOM ? 1 : Math.floor(z * 1000) / 1000; };
+const fitKey = (avail        ) => nwFor(avail) + '/' + zoomFor(avail);
 function decorateDiagram() {
   document.querySelectorAll('.diagram svg path:not(.dash)').forEach(p => p.setAttribute('pathLength', '1'));   // dashed arrows are not drawn in, they fade in
-  document.querySelectorAll('.dnode').forEach((n, i) => { const t = parseFloat(n.style.top); n.style.setProperty('--d', (isNaN(t) ? 0.1 + i * 0.05 : 0.12 + t / 1000).toFixed(2) + 's'); });
+  document.querySelectorAll             ('.dnode').forEach((n, i) => { const t = parseFloat(n.style.top); n.style.setProperty('--d', (isNaN(t) ? 0.1 + i * 0.05 : 0.12 + t / 1000).toFixed(2) + 's'); });
 }
 let diagCentred = {view: '', x: 0};
 function fitDiagram() {
-  const card = document.querySelector('.funnelcard'); if (!card || tab !== 'dash') return;
+  const card = document.querySelector             ('.funnelcard'); if (!card || tab !== 'dash') return;
   const cs = getComputedStyle(card), avail = card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); if (avail <= 0) return;
   diagAvail = avail; snapCardW = card.getBoundingClientRect().width;   // the picture (snapshot.js) uses the same card width
   if (fitKey(avail) !== lastFit) { card.innerHTML = diagram(K()); decorateDiagram(); }
-  const scrolls = card.scrollWidth > card.clientWidth + 4; card.parentElement.classList.toggle('scrolls', scrolls);
+  const scrolls = card.scrollWidth > card.clientWidth + 4; card.parentElement .classList.toggle('scrolls', scrolls);
   // phones and tablets: the Dashboard (or another cycle) opens with the Salary node in the middle; a redraw of the same view
   // (an edit, a turned phone) keeps where the visitor had scrolled to
   if (scrolls) {
     if (diagCentred.view === lastView) card.scrollLeft = diagCentred.x;
     else {
-      const sal = [...card.querySelectorAll('.dnode')].find(n => n.querySelector('.dt') && n.querySelector('.dt').textContent === 'Salary');
+      const sal = [...card.querySelectorAll             ('.dnode')].find(n => n.querySelector('.dt') && n.querySelector('.dt') .textContent === 'Salary');
       if (sal) card.scrollLeft = sal.offsetLeft + sal.offsetWidth / 2 - card.clientWidth / 2;
       diagCentred = {view: lastView, x: card.scrollLeft};
     }
@@ -398,27 +398,27 @@ function fitDiagram() {
   }
 }
 const ARROW = '#7d87a8';   // one neutral colour for every connector arrow
-const RING = {'#ffe9ee': 'red', '#e8f7ec': 'green', '#e3effa': 'blue'};
-function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for the copied / snapshot picture) without touching the on-screen fitting state
+const RING                         = {'#ffe9ee': 'red', '#e8f7ec': 'green', '#e3effa': 'blue'};
+function diagram(k      , fixedAvail         ) {   // fixedAvail: draw at that room (used for the copied / snapshot picture) without touching the on-screen fitting state
   const c = k.c, S = c.salary, env = c.env, sc = stockCalc(), gc = goldCalc();
   const avail = fixedAvail || diagAvail || (($('#view').clientWidth || 1100) - 60);
   const CG = 28, NH = 80, LV = 50, NW = nwFor(avail), G = '#0a9d58', PAD = DPAD;
   const zoom = fixedAvail ? 1 : zoomFor(avail);   // only on screen: the copied picture is always full size
   if (!fixedAvail) lastFit = fitKey(avail);
-  const pct = v => ofSalary(v, S);
-  const X = i => PAD + i * (NW + CG);           // col 0-1 = saving + investments, 1 = fixed, 2-4 = budgets
+  const pct = (v        ) => ofSalary(v, S);
+  const X = (i        ) => PAD + i * (NW + CG);           // col 0-1 = saving + investments, 1 = fixed, 2-4 = budgets
   const Wd = PAD + 5 * NW + 4 * CG;
   const Y = [0, 1, 2, 3, 4].map(i => i * (NH + LV));
-  const nodes = [], paths = [];
-  const add = n => { nodes.push(n); return n; };
+  const nodes                = [], paths           = [];
+  const add = (n             ) => { nodes.push(n); return n; };
   // every connector is DASHED while it is only a possibility and becomes a full line once the money really moved
-  const stroke = real => real ? `stroke="${ARROW}" stroke-linecap="round"` : `class="dash" stroke="${ARROW}"`;
-  const head = (x, y, up) => `<polygon points="${x},${y} ${x - 6.5},${y + (up ? 11 : -11)} ${x + 6.5},${y + (up ? 11 : -11)}" fill="${ARROW}"/>`;
-  const arrowDown = (a, b, real = true) => {   // curved arrow from the bottom centre of a to the top centre of b
+  const stroke = (real         ) => real ? `stroke="${ARROW}" stroke-linecap="round"` : `class="dash" stroke="${ARROW}"`;
+  const head = (x        , y        , up         ) => `<polygon points="${x},${y} ${x - 6.5},${y + (up ? 11 : -11)} ${x + 6.5},${y + (up ? 11 : -11)}" fill="${ARROW}"/>`;
+  const arrowDown = (a             , b             , real = true) => {   // curved arrow from the bottom centre of a to the top centre of b
     const x1 = a.cx, ya = a.y + (a.h || NH), x2 = b.cx, yb = b.y - 10, my = (ya + yb) / 2;
     paths.push(`<path d="M${x1},${ya} C${x1},${my} ${x2},${my} ${x2},${yb}" fill="none" ${stroke(real)} stroke-width="3.5"/>${head(x2, b.y, false)}`);
   };
-  const vArrow = (x, y1, y2, real) => {          // straight vertical arrow, head at y2 (up or down)
+  const vArrow = (x        , y1        , y2        , real         ) => {          // straight vertical arrow, head at y2 (up or down)
     const up = y2 < y1, ye = y2 + (up ? 10 : -10);
     paths.push(`<path d="M${x},${y1} V${ye}" fill="none" ${stroke(real)} stroke-width="3.5"/>${head(x, y2, up)}`);
   };
@@ -447,8 +447,8 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   arrowDown(rem, fix);
 
   // budgets: budget → real expenses → remaining → cash saving (dashed until the leftover is really moved)
-  const busDash = [], busSolid = [];
-  [['daily', 'gopay', 2], ['date', 'jago', 3], ['free', 'jago', 4]].forEach(([key, w, col]) => {
+  const busDash           = [], busSolid           = [];
+  ([['daily', 'gopay', 2], ['date', 'jago', 3], ['free', 'jago', 4]]         ).forEach(([key, w, col]) => {
     const e = env[key], color = BANK[w], sp = spent(e), rest = e.amount + (e.carry || 0) - sp, cx = X(col) + NW / 2;
     const b = add({id: key + 'b', cx, y: Y[2], w: NW, title: e.name, sub: pct(e.amount), tip: e.carry ? `Includes ${rp(e.carry)} carried over` : '', amt: e.amount + (e.carry || 0), color, logo: w, bg: color, fg: w === 'gopay' ? '#fff' : '#1a1a1a'});
     const ex = add({id: key + 'x', cx, y: Y[3], w: NW, title: 'Real expenses', sub: pct(sp), tip: sp ? `${e.spends.length} logged. Click to open.` : 'Nothing logged yet. Click to add.', amt: sp, color: BANK.fixed, bg: '#ffe9ee', neg: sp > 0 ? 1 : 0, click: `goSpend('${key}')`});
@@ -464,9 +464,9 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   paths.push(...busDash, ...busSolid);   // full lines are drawn last so they stay on top where the three buses overlap
   paths.push(`<polygon points="${X(0) + savW + 2},${busY} ${X(0) + savW + 14},${busY - 6.5} ${X(0) + savW + 14},${busY + 6.5}" fill="${ARROW}"/>`);
 
-  const nodeHtml = (n, abs) => {
+  const nodeHtml = (n             , abs         ) => {
     const h = n.h || NH, place = abs ? `left:${n.cx - n.w / 2}px;top:${n.y}px;width:${n.w}px;height:${h}px;` : '';
-    return `<div class="dnode ${n.logo ? 'hl' : ''} ${n.click ? 'click' : ''}" ${RING[n.bg] ? `data-ring="${RING[n.bg]}"` : ''} ${n.click ? `onclick="${n.click}"` : ''} ${n.tip ? `data-tip="${esc(n.tip)}"` : ''} style="${place}background:${n.bg || '#fff'};color:${n.fg || 'inherit'}">
+    return `<div class="dnode ${n.logo ? 'hl' : ''} ${n.click ? 'click' : ''}" ${RING[n.bg ] ? `data-ring="${RING[n.bg ]}"` : ''} ${n.click ? `onclick="${n.click}"` : ''} ${n.tip ? `data-tip="${esc(n.tip)}"` : ''} style="${place}background:${n.bg || '#fff'};color:${n.fg || 'inherit'}">
       ${n.logo ? `<img class="mini" src="/static/logos/${n.logo}.${n.logo === 'treasury' ? 'png' : 'svg'}">` : ''}
       <div class="dt">${esc(n.title)}</div>
       <div class="da ${n.neg ? 'neg' : ''} ${n.pos ? 'pos' : ''}" style="${n.fg ? 'color:' + n.fg + ';' : ''}${n.big ? 'font-size:20px' : ''}">${rp(n.amt)}</div>
@@ -481,40 +481,40 @@ function diagram(k, fixedAvail) {   // fixedAvail: draw at that room (used for t
   return `<div class="diagram" style="width:${Wd}px;height:${Ht}px;margin:0 auto${zoom < 1 ? `;zoom:${zoom}` : ''}">${frame}<svg width="${Wd}" height="${Ht}"><g class="ashadow" transform="translate(0 3)">${shadow}</g>${lines}</svg>${nodes.map(n => nodeHtml(n, true)).join('')}</div>`;
 }
 
-function noTracking(c) {
+function noTracking(c       ) {
   return `<div class="note"><span class="ni">ⓘ</span><div>No tracking yet. Spending and wealth are tracked from November 2026, so ${c.label} only has the salary.</div></div>`;
 }
-const slipBtn = c => (GUEST || SLIPS.has(slipKey(c)))
+const slipBtn = (c       ) => (GUEST || SLIPS.has(slipKey(c)))
   ? `<button type="button" class="slipb" data-tip="Open salary slip" aria-label="Open salary slip" onclick="openSlip('${slipKey(c)}')">${icon('pdf', 'regular', 24)}</button>` : '';   // no slip for that month = no button, the card works the same
 // the slip opens in a pop-up on this page, not in a new tab. Laptops use the browser's own PDF viewer inside an iframe. Phones and tablets
 // cannot ask for the slip's password in an iframe (they show a broken picture), so there PDF.js draws it (drawSlip).
-function openSlip(ym) {
+function openSlip(ym        ) {
   if (mdlOpen) mdlOpen(false);
   const url = GUEST ? '/static/demo-salary-slip.pdf' : '/api/slip/' + ym, draw = matchMedia('(hover:none)').matches;
   const c = S.cycles.find(x => slipKey(x) === ym), back = document.createElement('div'); back.className = 'mdl-back';
   back.innerHTML = `<div class="mdl slipv" role="dialog" aria-modal="true" aria-label="Salary slip"><div class="slipv-h"><div class="mdl-t">Salary slip${c ? ' · ' + esc(c.label) : ''}</div><button type="button" class="ib del" data-tip="Close" aria-label="Close">${icon('dismiss', 'regular', 20)}</button></div>${draw ? '<div class="slipd"></div>' : `<iframe src="${url}#view=FitH" title="Salary slip"></iframe>`}</div>`;
   document.body.appendChild(back);
-  const stop = draw ? drawSlip(back.querySelector('.slipd'), url) : () => {};
+  const stop = draw ? drawSlip(back.querySelector             ('.slipd') , url) : () => {};
   const done = () => { stop(); document.removeEventListener('keydown', key, true); mdlOpen = null; back.classList.remove('show'); setTimeout(() => back.remove(), 160); };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
+  const key = (e               ) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
   mdlOpen = done; document.addEventListener('keydown', key, true);
-  back.querySelector('button').onclick = done; back.addEventListener('mousedown', e => { if (e.target === back) done(); });
+  back.querySelector('button') .onclick = done; back.addEventListener('mousedown', e => { if (e.target === back) done(); });
   requestAnimationFrame(() => back.classList.add('show'));
 }
 // Draws the slip into `box`. The password is only used on this device, to unlock the file: it is never sent or saved. Returns a function that stops it.
 const SLIP_ZOOM = 2.2;   // a tap on the page switches between the full width and this much bigger
-function drawSlip(box, url) {
-  let task = null, closed = false;
-  const say = t => { box.innerHTML = `<div class="slipm">${t}</div>`; };
-  const askPassword = (use, wrong) => {
+function drawSlip(box             , url        ) {
+  let task                 = null, closed = false;
+  const say = (t        ) => { box.innerHTML = `<div class="slipm">${t}</div>`; };
+  const askPassword = (use                            , wrong         ) => {
     if (closed) return;
     box.innerHTML = `<form class="slipm"><div>This slip is locked. Enter its password.</div>${wrong ? '<div class="slipe">Wrong password. Please try again.</div>' : ''}<input type="password" aria-label="Slip password" placeholder="Password" autocomplete="off" required><div class="mdl-btns"><button type="submit" class="mdl-ok cta">Open</button></div></form>`;
-    const f = box.querySelector('form'), i = f.querySelector('input'); i.focus();
+    const f = box.querySelector('form') , i = f.querySelector('input') ; i.focus();
     f.onsubmit = e => { e.preventDefault(); const v = i.value; say('Opening the slip'); use(v); };
   };
   (async () => {
     say('Opening the slip');
-    const [lib, r] = await Promise.all([import('/static/vendor/pdfjs/pdf.min.mjs'), fetch(url)]);
+    const [lib, r] = await Promise.all([import('/static/vendor/pdfjs/pdf.min.mjs'          )                       , fetch(url)]);
     if (!r.ok) throw new Error('slip ' + r.status);
     const data = new Uint8Array(await r.arrayBuffer()); if (closed) return;
     lib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.mjs';
@@ -536,14 +536,14 @@ function drawSlip(box, url) {
   })().catch(e => { if (!closed) { console.error(e); say('The slip could not be opened. Please try again.'); } });
   return () => { closed = true; if (task) task.destroy(); };
 }
-function dash(k) {
+function dash(k      ) {
   const c = k.c, S = c.salary, env = c.env;
   if (untracked(c)) return `<div class="grid g4"><div class="pocket bca"><div class="row">${logo('bca')}<div><div class="name">Salary</div></div>${slipBtn(c)}</div><div class="big-num">${rp(S)}</div></div></div>${noTracking(c)}`;
-  const spentTotal = ['daily', 'date', 'free'].reduce((t, key) => t + spent(env[key]), 0);
+  const spentTotal = (['daily', 'date', 'free']         ).reduce((t, key) => t + spent(env[key]), 0);
   const expense = k.fixedTotal + spentTotal;                                   // fixed + everything logged so far
-  const remaining = ['daily', 'date', 'free'].reduce((t, key) => t + left(env[key]), 0);   // still available in the pockets
+  const remaining = (['daily', 'date', 'free']         ).reduce((t, key) => t + left(env[key]), 0);   // still available in the pockets
   const wealthTotal = k.total + stockCalc().equity + goldCalc().value;
-  const tile = (name, tone) => `<div class="ico t-${tone}" style="width:86px;height:48px;border-radius:16px">${icon(name, 'filled', 24)}</div>`;
+  const tile = (name        , tone        ) => `<div class="ico t-${tone}" style="width:86px;height:48px;border-radius:16px">${icon(name, 'filled', 24)}</div>`;
   return `
   <div class="grid g4">
     <div class="pocket bca"><div class="row">${logo('bca')}<div><div class="name">Salary</div></div>${slipBtn(c)}</div><div class="big-num">${rp(S)}</div></div>
@@ -556,7 +556,7 @@ function dash(k) {
   ${chartSection()}`;
 }
 
-function envCard(c, key) {
+function envCard(c       , key        ) {
   const e = c.env[key], sp = spent(e), l = left(e), pc = Math.min(100, Math.max(0, (sp + e.moved) / Math.max(e.amount, 1) * 100));
   return `<div class="card" style="border-top:6px solid ${BANK[e.wallet]}">
     <div class="row" style="justify-content:space-between">${logo(e.wallet)}<div class="a" style="margin:0;font-size:20px">${rp(e.amount)}</div></div>
@@ -568,13 +568,13 @@ function envCard(c, key) {
 }
 
 // ---------- wealth: savings + Stockbit (prices from Yahoo Finance) + gold ----------
-let wealthTab = 'savings', quotes = {}, quotesAt = 0;
+let wealthTab            = 'savings', quotes         = {}, quotesAt = 0;
 let sellAuto = localStorage.getItem('dfSellAuto') !== '0';   // Sell forms: Auto = type the lots (or grams) and the amount is worked out; Manual = type both
-function setSellAuto(on) { sellAuto = on; localStorage.setItem('dfSellAuto', on ? '1' : '0'); render(); }
+function setSellAuto(on         ) { sellAuto = on; localStorage.setItem('dfSellAuto', on ? '1' : '0'); render(); }
 // a small Auto / Manual switch for the title row of a sell card; the explanation is a tooltip, and the negative margin keeps the row as high as the title text, so every card keeps the same height
-const sellToggle = hint => `<div class="seg sm" data-tip="${hint}" role="group" aria-label="Amount received" style="margin:-4px 0"><button type="button" class="${sellAuto ? 'on' : ''}" onclick="setSellAuto(true)">Auto</button><button type="button" class="${sellAuto ? '' : 'on'}" onclick="setSellAuto(false)">Manual</button></div>`;
+const sellToggle = (hint        ) => `<div class="seg sm" data-tip="${hint}" role="group" aria-label="Amount received" style="margin:-4px 0"><button type="button" class="${sellAuto ? 'on' : ''}" onclick="setSellAuto(true)">Auto</button><button type="button" class="${sellAuto ? '' : 'on'}" onclick="setSellAuto(false)">Manual</button></div>`;
 
-const flash = {};
+const flash                                = {};
 function marketOpen() {            // IDX trades Mon-Fri, roughly 09:00-16:00 WIB (UTC+7)
   const w = new Date(Date.now() + 7 * 3600e3), d = w.getUTCDay(), h = w.getUTCHours() + w.getUTCMinutes() / 60;
   return d >= 1 && d <= 5 && h >= 9 && h < 16;
@@ -589,8 +589,8 @@ function goldSource() {
 }
 function livePrice() {
   const src = goldSource();
-  if (src === 'treasury') return Math.round(quotes['TREASURY_SELL'].price);   // Treasury's own sell price per gram, used as it is
-  if (src === 'yahoo') return Math.round(quotes['GC=F'].price * quotes['USDIDR=X'].price / 31.1034768 * TREASURY_FACTOR);
+  if (src === 'treasury') return Math.round(quotes['TREASURY_SELL'].price );   // Treasury's own sell price per gram, used as it is
+  if (src === 'yahoo') return Math.round(quotes['GC=F'].price  * quotes['USDIDR=X'].price  / 31.1034768 * TREASURY_FACTOR);
   return S.wealth.gold.lastAuto || 0;
 }
 function goldBuyPrice() {         // only known when Treasury's own buy price loaded; the Yahoo estimate has no buy side
@@ -604,14 +604,14 @@ const GOLD_INFO = {   // the note and the source label for each of the three cas
 };
 const GOLD_SYMS = ['TREASURY_BUY', 'TREASURY_SELL'];
 let goldAt = 0;   // when the gold price was last checked (gold has its own faster check, so it is not the same as quotesAt)
-async function loadQuotes(force, only) {   // only: a short list of symbols to refresh (the gold check), leaving the stock prices alone
+async function loadQuotes(force          , only           ) {   // only: a short list of symbols to refresh (the gold check), leaving the stock prices alone
   if (typeof S === 'undefined' || !S || !S.wealth) return;
   const hs = S.wealth.stocks.holdings;
   try {
     const syms = only || hs.map(h => h.ticker + '.JK').concat(['GC=F', 'USDIDR=X'], GUEST ? [] : GOLD_SYMS);
-    const fresh = GUEST ? demoQuotes(syms) : await (await fetch('/api/quotes?symbols=' + syms.join(',') + (force ? '&refresh=1' : ''))).json();
+    const fresh         = GUEST ? demoQuotes(syms) : await (await fetch('/api/quotes?symbols=' + syms.join(',') + (force ? '&refresh=1' : ''))).json();
     // the live Treasury feed (below) can already hold a newer gold price than this slower check returned: keep the newer one
-    if (!GUEST) GOLD_SYMS.forEach(s => { const o = quotes[s]; if (o && fresh[s] && !o.stale && o.ts > fresh[s].ts) fresh[s] = o; });
+    if (!GUEST) GOLD_SYMS.forEach(s => { const o = quotes[s]; if (o && fresh[s] && !o.stale && o.ts  > fresh[s].ts ) fresh[s] = o; });
     const before = {...quotes};
     let changed = false;
     Object.keys(fresh).forEach(s => {
@@ -627,7 +627,7 @@ async function loadQuotes(force, only) {   // only: a short list of symbols to r
     hs.forEach(h => { const q = quotes[h.ticker + '.JK']; if (q && q.price != null) h.lastValue = Math.round(h.lots * 100 * q.price); });
     const lp = livePrice(); if (lp && lp !== S.wealth.gold.lastAuto) { S.wealth.gold.lastAuto = lp; changed = true; }
     // prices are NOT saved: they are re-fetched on every load, and saving them made two open devices fight over the data (409 "changed elsewhere")
-    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
+    const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}           ).tagName);
     if (tab === 'wealth' && !typing && (changed || !before || !Object.keys(before).length)) render();
     else { const el = document.getElementById('quoteTime'); if (el && (!only || wealthTab === 'gold')) el.textContent = new Date().toLocaleTimeString('en-GB'); goldTimes(); }
   } catch (e) { /* offline: keep last known values */ }
@@ -639,10 +639,10 @@ function scheduleGoldPoll() {
 }
 // Treasury's own website gets a new gold price every minute through a live feed (a public Pusher channel); this listens to the same feed
 const GOLD_FEED = 'wss://ws-ap1.pusher.com/app/52e99bd2c3c42e577e13?protocol=7&client=js&version=8.0.0&flash=false';
-let goldSocket = null;
+let goldSocket                   = null;
 function connectGoldFeed() {
   if (GUEST || goldSocket || typeof WebSocket === 'undefined') return;
-  let ws; try { ws = new WebSocket(GOLD_FEED); } catch (e) { return; }
+  let ws           ; try { ws = new WebSocket(GOLD_FEED); } catch (e) { return; }
   goldSocket = ws;
   ws.onmessage = ev => {
     let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -653,8 +653,8 @@ function connectGoldFeed() {
   ws.onclose = () => { goldSocket = null; setTimeout(connectGoldFeed, 10000); };   // reconnect after a drop
   ws.onerror = () => { try { ws.close(); } catch (e) { /* already closed */ } };
 }
-function onGoldFeed(d) {
-  const num = s => Number(String(s).replace(/\./g, '')), buy = num(d.buying_rate), sell = num(d.selling_rate);
+function onGoldFeed(d                                                                      ) {
+  const num = (s         ) => Number(String(s).replace(/\./g, '')), buy = num(d.buying_rate), sell = num(d.selling_rate);
   const ts = Date.parse(String(d.created_at).replace(' ', 'T') + '+07:00') / 1000;   // Treasury sends Jakarta time
   if (!(buy > 0 && sell > 0 && ts > 0)) return;
   const ob = quotes['TREASURY_BUY'] || {}, os = quotes['TREASURY_SELL'] || {};
@@ -664,13 +664,13 @@ function onGoldFeed(d) {
   goldAt = Date.now();
   if (typeof S === 'undefined' || !S || !S.wealth) return;   // the page data is not loaded yet
   const lp = livePrice(); if (lp && lp !== S.wealth.gold.lastAuto) S.wealth.gold.lastAuto = lp;
-  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}           ).tagName);
   const moved = os.price !== sell || ob.price !== buy || os.stale;   // most minutes the price is the same as the minute before
   if (tab === 'wealth' && !typing && moved) render();
   else { const el = document.getElementById('quoteTime'); if (el && wealthTab === 'gold') el.textContent = new Date().toLocaleTimeString('en-GB'); goldTimes(); }
 }
 // the "price from 22:58" time in the Gold header, updated in place when only the time is new
-const goldFromText = () => quotes['TREASURY_SELL'] && quotes['TREASURY_SELL'].ts ? new Date(quotes['TREASURY_SELL'].ts * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'}) : '';
+const goldFromText = () => quotes['TREASURY_SELL'] && quotes['TREASURY_SELL'].ts ? new Date(quotes['TREASURY_SELL'].ts  * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'}) : '';
 function goldTimes() { const el = document.getElementById('goldFrom'); if (el) el.textContent = goldFromText(); }
 // poll often while the market is open, slowly when it is closed, and not at all while the tab is hidden
 function schedulePoll() {
@@ -684,20 +684,20 @@ function stockCalc() {
     const q = quotes[h.ticker + '.JK'] || {}, shares = h.lots * 100, price = q.price != null ? q.price : null;
     const value = price != null ? shares * price : (h.lastValue || 0), pl = value - h.invested;
     return {h, i, q, shares, price, value, pl, ret: h.invested ? pl / h.invested * 100 : 0, avg: shares ? h.invested / shares : 0,
-      day: q.prev ? (q.price - q.prev) / q.prev * 100 : null};
+      day: q.prev ? (q.price  - q.prev) / q.prev * 100 : null};
   });
   const invested = rows.reduce((a, r) => a + r.h.invested, 0), value = rows.reduce((a, r) => a + r.value, 0), pl = value - invested;
   // Like Stockbit, the overall return is measured on invested + trading balance (each row's return stays on its own invested amount)
   return {rows, invested, value, pl, ret: invested + st.cash ? pl / (invested + st.cash) * 100 : 0, cash: st.cash, equity: value + st.cash};
 }
-const avgPrice = n => 'IDR ' + (Math.floor(n * 100 + 1e-6) / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});   // 2 decimals, cut off (not rounded) like Stockbit
-const signed = v => v > 0 ? '+' + pc2(v) : v < 0 ? '−' + pc2(Math.abs(v)) : pc2(v);
-const plClass = v => v < 0 ? 'neg' : v > 0 ? 'pos' : '';
+const avgPrice = (n        ) => 'IDR ' + (Math.floor(n * 100 + 1e-6) / 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});   // 2 decimals, cut off (not rounded) like Stockbit
+const signed = (v        ) => v > 0 ? '+' + pc2(v) : v < 0 ? '−' + pc2(Math.abs(v)) : pc2(v);
+const plClass = (v        ) => v < 0 ? 'neg' : v > 0 ? 'pos' : '';
 
-function wealth(k) {
+function wealth(k      ) {
   const sc = stockCalc(), gc = goldCalc(), total = k.total + sc.equity + gc.value;
-  const kpi = (cls, logoHtml, name, amt, sub = '') => `<div class="pocket ${cls}"><div class="row">${logoHtml}<div><div class="name">${name}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div><div class="big-num">${amt}</div></div>`;
-  const tabs = [['savings', 'Cash saving', 'Bank Jago', k.total], ['stocks', 'Stocks', 'Stockbit', sc.equity], ['gold', 'Gold', 'Treasury', gc.value]];
+  const kpi = (cls        , logoHtml        , name        , amt        , sub = '') => `<div class="pocket ${cls}"><div class="row">${logoHtml}<div><div class="name">${name}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div><div class="big-num">${amt}</div></div>`;
+  const tabs                                        = [['savings', 'Cash saving', 'Bank Jago', k.total], ['stocks', 'Stocks', 'Stockbit', sc.equity], ['gold', 'Gold', 'Treasury', gc.value]];
   const panel = {savings: () => savingsPanel(k) + transferList(), stocks: () => stockPanel(k), gold: goldPanel}[wealthTab]();
   return `
   <div class="grid g4">
@@ -710,14 +710,14 @@ function wealth(k) {
     `<button class="tab ${key === wealthTab ? 'on' : ''}" style="--tc:${{savings: BANK.jago, stocks: '#2d2d2d', gold: '#e6c800'}[key]}" onclick="setWealthTab('${key}')">${name}<span>${rp(v)}</span></button>`).join('')}</div>
   <div class="wpanel">${panel}</div>`;
 }
-function setWealthTab(t) { wealthTab = t; render(); }
+function setWealthTab(t           ) { wealthTab = t; render(); }
 
-function stockPanel(k) {
+function stockPanel(k      ) {
   const sc = stockCalc(), stale = Object.values(quotes).some(q => q.stale), noPrices = !Object.keys(quotes).length;
   const upd = quotesAt ? new Date(quotesAt).toLocaleTimeString('en-GB') : '';
-  const hm = ts => new Date(ts * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'});
-  const asofs = sc.rows.map(r => (r.q || {}).asof).filter(Boolean), priceFrom = asofs.length ? ', price from ' + hm(Math.max(...asofs)) : '';   // the newest price time among your stocks
-  const box = (label, val, cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  const hm = (ts        ) => new Date(ts * 1000).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'});
+  const asofs = sc.rows.map(r => (r.q || {}).asof).filter(Boolean)            , priceFrom = asofs.length ? ', price from ' + hm(Math.max(...asofs)) : '';   // the newest price time among your stocks
+  const box = (label        , val        , cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
   return `
   <div class="note"><span class="ni">ⓘ</span><div>${GUEST ? 'These values are made up for this demo. Prices are simulated and change a little on every refresh.' : 'These values are estimates. Prices come from Yahoo Finance and are delayed by about 10 minutes, so the numbers can differ slightly from your Stockbit app. Check the Stockbit app for your exact figures.'}</div></div>
   <div class="grid g3" style="margin-bottom:14px">
@@ -802,7 +802,7 @@ function goldCalc() {
 }
 function goldPanel() {
   const gc = goldCalc(), items = [...S.wealth.gold.items].sort((a, b) => b.date.localeCompare(a.date));
-  const box = (label, val, cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  const box = (label        , val        , cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
   return `
   <div class="note"><span class="ni">ⓘ</span><div>${GUEST ? 'These values are made up for this demo. The gold price is calculated from simulated gold futures and a simulated USD to IDR rate.' : GOLD_INFO[goldSource()].note}</div></div>
   <div class="grid g4" style="margin-bottom:14px">
@@ -822,7 +822,7 @@ function goldPanel() {
     <div class="row" style="margin-bottom:10px"><div class="t" style="font-size:18px">Gold purchases</div>
       <div class="s" style="margin-left:auto;display:flex;align-items:center;gap:10px"><span class="live on"><i></i>Live</span>${GUEST ? 'Simulated prices' : GOLD_INFO[goldSource()].src + (goldSource() === 'treasury' ? `, price from <span id="goldFrom">${goldFromText()}</span>` : '')} <span class="nwpair">· updated <span id="quoteTime">${(goldAt || quotesAt) ? new Date(goldAt || quotesAt).toLocaleTimeString('en-GB') : ''}</span></span><button class="ib edit sm" data-tip="Refresh prices" aria-label="Refresh prices" onclick="loadQuotes(true).then(render)">${icon('refresh', 'regular', 16)}</button></div></div>
     <div class="row" style="margin-bottom:10px;gap:12px"><div class="s">Each new purchase is taken from your cash saving.</div>
-      <div class="row" style="margin-left:auto;gap:12px">${goldBuyPrice() ? `<span class="nwpair"><span class="s">Buy price per gram</span><b class="price-amt">${rp(goldBuyPrice())}</b></span>` : ''}<span class="nwpair"><span class="s">Sell price per gram</span><b class="price-amt">${gc.price ? rp(gc.price) : 'Loading…'}</b></span></div></div>
+      <div class="row" style="margin-left:auto;gap:12px">${goldBuyPrice() ? `<span class="nwpair"><span class="s">Buy price per gram</span><b class="price-amt">${rp(goldBuyPrice() )}</b></span>` : ''}<span class="nwpair"><span class="s">Sell price per gram</span><b class="price-amt">${gc.price ? rp(gc.price) : 'Loading…'}</b></span></div></div>
     <form id="gadd" onsubmit="addGold(event)"></form>
     <table class="crud">
       <tr><th style="width:150px">Date</th><th class="r" style="width:120px">Grams</th><th class="r">Paid</th><th class="r">Price per gram</th><th class="r">Value now</th><th class="r">P&L</th><th>Remarks</th><th style="width:130px"></th></tr>
@@ -866,19 +866,19 @@ function transferList() {
   </table></div>`;
 }
 
-async function topUp(ev) {
-  ev.preventDefault(); const f = ev.target, amt = num(f.amt.value); if (!amt) return;
+async function topUp(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , amt = num(f.amt.value); if (!amt) return;
   const date = f.date.value, note = f.note.value.trim();
   if (amt > K().total && !(await ask({title: 'More than your cash saving', text: 'This is more than your current cash saving. Continue anyway?', ok: 'Continue'}))) return;
   S.wealth.transfers.push({id: uid(), date, type: 'stockbit', cat: 'Investment', amount: amt, note});
   S.wealth.stocks.cash += amt; commit();
 }
-function addIncome(ev) {
-  ev.preventDefault(); const f = ev.target, amt = num(f.amt.value); if (!amt) return;
+function addIncome(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , amt = num(f.amt.value); if (!amt) return;
   S.wealth.transfers.push({id: uid(), date: f.date.value, type: 'income', back: true, cat: 'Other income', amount: amt, note: f.note.value.trim()});
   commit();
 }
-async function delTransfer(id) {
+async function delTransfer(id        ) {
   const t = S.wealth.transfers.find(x => x.id === id); if (!t || !(await ask({title: 'Delete this transfer?', text: t.back ? 'The money leaves your cash saving again' + (t.type === 'income' ? '.' : t.type === 'gold' ? ' and the gold comes back.' : ' and goes back to your trading balance.') : 'The money goes back to your cash saving.', ok: 'Delete', danger: true}))) return;
   S.wealth.transfers = S.wealth.transfers.filter(x => x.id !== id);
   if (t.type === 'stockbit') S.wealth.stocks.cash += t.back ? t.amount : -t.amount;
@@ -890,9 +890,9 @@ async function delTransfer(id) {
   commit();
 }
 // grams = amount paid / buy price per gram, with the digits after 6 decimals cut off (this reproduces the grams the Jago app shows)
-const gramsFor = (paid, price) => Math.floor(paid / price * 1e6 + 1e-9) / 1e6;
-async function addGold(ev) {
-  ev.preventDefault(); const g = n => document.querySelector(`[form=gadd][name=${n}]`);
+const gramsFor = (paid        , price        ) => Math.floor(paid / price * 1e6 + 1e-9) / 1e6;
+async function addGold(ev             ) {
+  ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=gadd][name=${n}]`) ;
   const price = num(g('price').value), paid = num(g('paid').value); if (!(price > 0) || !paid) return;
   const grams = gramsFor(paid, price); if (!grams) return;
   const date = g('date').value, note = g('note').value.trim();   // read before the dialog opens: the page may redraw underneath it
@@ -901,15 +901,15 @@ async function addGold(ev) {
   S.wealth.gold.items.push({id, date, grams, paid, price, note});
   S.wealth.transfers.push({id: 't' + id, date, type: 'gold', cat: 'Investment', amount: paid, note, goldId: id}); commit();
 }
-async function delGold(id) {
+async function delGold(id        ) {
   const taken = S.wealth.transfers.some(x => x.goldId === id);
   if (!(await ask({title: 'Delete this gold purchase?', text: taken ? 'The money goes back to your cash saving.' : '', ok: 'Delete', danger: true}))) return;
   S.wealth.gold.items = S.wealth.gold.items.filter(x => x.id !== id);
   S.wealth.transfers = S.wealth.transfers.filter(x => x.goldId !== id); commit();
 }
 
-async function addHolding(ev) {
-  ev.preventDefault(); const g = n => document.querySelector(`[form=hadd][name=${n}]`);
+async function addHolding(ev             ) {
+  ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=hadd][name=${n}]`) ;
   const t = g('ticker').value.trim().toUpperCase().replace(/\.JK$/, ''), lots = Number(g('lots').value), price = numDec(g('price').value, 4), fund = g('fund').checked;
   if (!t || !lots || !price) return;
   // Stockbit's way: a buy costs shares x price x 1.0015 (0.15% fee, not rounded). The average price is (old invested + cost) / all shares, rounded to 4 decimals,
@@ -923,15 +923,15 @@ async function addHolding(ev) {
   persist(); render(); loadQuotes();
 }
 // the "Amount received" box follows the estimate until the user types their own number
-function sellEst(f, e) {
-  if (!sellAuto || e.target.name === 'amt') return;   // Manual: the user types the amount
+function sellEst(f                 , e       ) {
+  if (!sellAuto || (e.target                    ).name === 'amt') return;   // Manual: the user types the amount
   let est = 0;
   if (f.dataset.kind === 'gold') est = Math.round((Number(f.grams.value) || 0) * (goldCalc().price || 0));
   else { const r = stockCalc().rows[Number(f.pick.value)]; est = r && r.price != null ? Math.round((Number(f.lots.value) || 0) * 100 * r.price * 0.9975) : 0; }   // 0.25% Stockbit sell fee
   f.amt.value = est ? fm(est) : '';
 }
-async function sellStock(ev) {
-  ev.preventDefault(); const f = ev.target, i = Number(f.pick.value), lots = Number(f.lots.value), amt = num(f.amt.value), date = f.date.value, h = S.wealth.stocks.holdings[i];
+async function sellStock(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , i = Number(f.pick.value), lots = Number(f.lots.value), amt = num(f.amt.value), date = f.date.value, h = S.wealth.stocks.holdings[i];
   if (!h || !lots || !amt) return;
   if (lots > h.lots) { await notify({title: 'Not enough lots', text: `You hold ${h.lots} ${h.lots === 1 ? 'lot' : 'lots'} of ${h.ticker}.`, ok: 'OK'}); return; }
   if (!(await ask({title: `Sell ${lots} ${lots === 1 ? 'lot' : 'lots'} of ${h.ticker}?`, text: `${rp(amt)} goes to your trading balance.`, ok: 'Sell'}))) return;
@@ -943,26 +943,26 @@ async function sellStock(ev) {
   S.wealth.stocks.cash += amt;
   (S.wealth.stocks.sales = S.wealth.stocks.sales || []).push({id: uid(), date, ticker, lots, proceeds: amt, cost}); commit();
 }
-async function delStockSale(id) {
+async function delStockSale(id        ) {
   const st = S.wealth.stocks, x = (st.sales || []).find(v => v.id === id); if (!x) return;
   if (x.proceeds > st.cash) { await notify({title: 'Trading balance too low', text: 'Part of this money has already left your trading balance. Delete the withdrawal first.', ok: 'OK'}); return; }
   if (!(await ask({title: 'Delete this sale?', text: `${x.lots} ${x.lots === 1 ? 'lot' : 'lots'} of ${x.ticker} come back to your holdings and ${rp(x.proceeds)} leaves your trading balance.`, ok: 'Delete', danger: true}))) return;
   const h = st.holdings.find(v => v.ticker === x.ticker);
   if (h) { h.lots += x.lots; h.invested += x.cost; } else st.holdings.push({ticker: x.ticker, lots: x.lots, invested: x.cost});
-  st.cash -= x.proceeds; st.sales = st.sales.filter(v => v.id !== id); commit(); loadQuotes();
+  st.cash -= x.proceeds; st.sales = st.sales .filter(v => v.id !== id); commit(); loadQuotes();
 }
-async function withdrawStock(ev) {
-  ev.preventDefault(); const f = ev.target, amt = num(f.amt.value), date = f.date.value, note = f.note.value.trim(); if (!amt) return;
+async function withdrawStock(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , amt = num(f.amt.value), date = f.date.value, note = f.note.value.trim(); if (!amt) return;
   if (amt > S.wealth.stocks.cash) { await notify({title: 'Trading balance too low', text: 'Your trading balance is lower than this amount.', ok: 'OK'}); return; }
   S.wealth.stocks.cash -= amt;
   S.wealth.transfers.push({id: uid(), date, type: 'stockbit', back: true, cat: 'Investment', amount: amt, note}); commit();
 }
-async function sellGold(ev) {
-  ev.preventDefault(); const f = ev.target, grams = Number(f.grams.value), amt = num(f.amt.value), date = f.date.value, note = f.note.value.trim(); if (!grams || !amt) return;
+async function sellGold(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , grams = Number(f.grams.value), amt = num(f.amt.value), date = f.date.value, note = f.note.value.trim(); if (!grams || !amt) return;
   const items = S.wealth.gold.items, have = items.reduce((a, x) => a + x.grams, 0);
   if (grams > have + 1e-9) { await notify({title: 'Not enough gold', text: `You hold ${have.toLocaleString('en-US', {maximumFractionDigits: 6})} g.`, ok: 'OK'}); return; }
   if (!(await ask({title: `Sell ${grams.toLocaleString('en-US', {maximumFractionDigits: 6})} g of gold?`, text: `${rp(amt)} goes to your cash saving.`, ok: 'Sell'}))) return;
-  let left = grams; const cut = [];
+  let left = grams; const cut             = [];
   [...items].sort((a, b) => a.date.localeCompare(b.date)).forEach(it => {   // oldest purchase first; each sold part takes its share of what was paid
     if (left <= 1e-9) return;
     const take = Math.min(it.grams, left), paid = take >= it.grams ? it.paid : Math.round(it.paid * take / it.grams);
@@ -971,11 +971,11 @@ async function sellGold(ev) {
   S.wealth.gold.items = items.filter(x => x.grams > 1e-9);
   S.wealth.transfers.push({id: uid(), date, type: 'gold', back: true, cat: 'Investment', amount: amt, note, grams, cut}); commit();
 }
-function editHolding(i, f, v) { S.wealth.stocks.holdings[i][f] = f === 'lots' ? (Number(v) || 0) : numDec(v); commit(); }
-async function delHolding(i) { if (await ask({title: 'Delete this holding?', ok: 'Delete', danger: true})) { S.wealth.stocks.holdings.splice(i, 1); commit(); } }
-function setCash(v) { S.wealth.stocks.cash = num(v); commit(); }
+function editHolding(i        , f                     , v        ) { S.wealth.stocks.holdings[i][f] = f === 'lots' ? (Number(v) || 0) : numDec(v); commit(); }
+async function delHolding(i        ) { if (await ask({title: 'Delete this holding?', ok: 'Delete', danger: true})) { S.wealth.stocks.holdings.splice(i, 1); commit(); } }
+function setCash(v        ) { S.wealth.stocks.cash = num(v); commit(); }
 
-function savingsPanel(k) {
+function savingsPanel(k      ) {
   const all = calcAll();
   return `
   <div class="grid g2">
@@ -993,7 +993,7 @@ function savingsPanel(k) {
       </div></div>
     <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
     <div class="card"><div class="t" style="font-size:18px;font-weight:900;margin-bottom:8px">Leftovers moved in this cycle</div>
-      ${['daily', 'date', 'free'].map(x => { const e = k.c.env[x]; return `<div class="li"><div class="ico t-ink">${icon(e.icon, 'filled', 20)}</div><div class="t">${e.name}</div><div class="a ${e.moved ? 'pos' : ''}">${e.moved ? '+' : ''}${rp(e.moved)}</div></div>`; }).join('')}
+      ${(['daily', 'date', 'free']         ).map(x => { const e = k.c.env[x]; return `<div class="li"><div class="ico t-ink">${icon(e.icon, 'filled', 20)}</div><div class="t">${e.name}</div><div class="a ${e.moved ? 'pos' : ''}">${e.moved ? '+' : ''}${rp(e.moved)}</div></div>`; }).join('')}
       <div class="s" style="margin-top:12px">Move leftovers from the Spending page.</div></div>
     <div class="card">
       <div class="t" style="font-size:18px;font-weight:900">Add other income</div>
@@ -1012,26 +1012,26 @@ function savingsPanel(k) {
 }
 
 // The category list lives in static/categories.json, shared with the Telegram bot so the two can never drift apart. It is filled in at start-up, before the first render.
-let CATS = [], CAT_ICON = {};
-const catLabel = n => `<span class="ic">${icon(n === 'Other income' ? 'savings' : CAT_ICON[n] || 'box', 'regular', 16)}</span> ${esc(n)}`;
+let CATS           = [], CAT_ICON                         = {};
+const catLabel = (n        ) => `<span class="ic">${icon(n === 'Other income' ? 'savings' : CAT_ICON[n] || 'box', 'regular', 16)}</span> ${esc(n)}`;
 // alphabetical, "Other" always last, but the category already chosen stays at the top of the list
-const catOpts = sel => [...CATS].sort((a, b) => (b === sel) - (a === sel) || (a === 'Other') - (b === 'Other') || a.localeCompare(b)).map(n => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n}</option>`).join('');
+const catOpts = (sel        ) => [...CATS].sort((a, b) => ((b === sel)       ) - ((a === sel)       ) || ((a === 'Other')       ) - ((b === 'Other')       ) || a.localeCompare(b)).map(n => `<option value="${n}" ${n === sel ? 'selected' : ''}>${n}</option>`).join('');
 const today = () => new Date().toLocaleDateString('sv-SE');
-let spendTab = 'daily', editing = null;
-const TAB_WALLET = {daily: 'gopay', date: 'jago', free: 'jago'};
+let spendTab           = 'daily', editing                 = null;
+const TAB_WALLET                         = {daily: 'gopay', date: 'jago', free: 'jago'};
 
-const miniTile = (name, tone = 'ink') => `<div class="ico t-${tone}">${icon(name, 'filled', 20)}</div>`;
-function mini(cls, tile, title, val, sub = '', raw = false, vcls = '') {
+const miniTile = (name        , tone = 'ink') => `<div class="ico t-${tone}">${icon(name, 'filled', 20)}</div>`;
+function mini(cls        , tile        , title        , val                 , sub = '', raw = false, vcls = '') {
   return `<div class="pocket mini ${cls}"><div class="row">${tile}<div><div class="name">${title}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div></div>${raw ? val : `<div class="big-num ${vcls}">${val}</div>`}</div>`;
 }
 
 let fixedOpen = false, justOpenedFixed = false;
 function toggleFixed() { fixedOpen = !fixedOpen; justOpenedFixed = fixedOpen; render(); justOpenedFixed = false; }
 
-function spend(k) {
-  const c = k.c, e = c.env[spendTab] || c.env.daily, l = left(e), sp = spent(e), w = TAB_WALLET[spendTab];
+function spend(k      ) {
+  const c = k.c, e = c.env[spendTab          ] || c.env.daily, l = left(e), sp = spent(e), w = TAB_WALLET[spendTab];
   const rows = e.spends.map((x, i) => ({x, i})).sort((a, b) => b.x.date.localeCompare(a.x.date) || b.i - a.i);
-  const byCat = {}; e.spends.forEach(x => byCat[x.cat || 'Other'] = (byCat[x.cat || 'Other'] || 0) + x.amt);
+  const byCat                         = {}; e.spends.forEach(x => byCat[x.cat || 'Other'] = (byCat[x.cat || 'Other'] || 0) + x.amt);
   const opts = catOpts;
   return `
   <div class="card">
@@ -1056,7 +1056,7 @@ function spend(k) {
   </div>
 
   <h2>Budget spending</h2>
-  <div class="tabs">${['daily', 'date', 'free', 'cash'].map(key => {
+  <div class="tabs">${(['daily', 'date', 'free', 'cash']         ).map(key => {
     if (key === 'cash') return `<button class="tab ${spendTab === 'cash' ? 'on' : ''}" style="--tc:${BANK.jago}" onclick="setSpendTab('cash')"><span class="ic" style="color:var(--tc)">${icon('savings', 'filled', 16)}</span> Cash saving<span>${rp(k.total)} available</span></button>`;
     const b = c.env[key];
     return `<button class="tab ${key === spendTab ? 'on' : ''}" style="--tc:${BANK[TAB_WALLET[key]]}" onclick="setSpendTab('${key}')"><span class="ic" style="color:var(--tc)">${icon(b.icon, 'filled', 16)}</span> ${b.name}<span>${rp(left(b))} available</span></button>`; }).join('')}</div>
@@ -1098,13 +1098,13 @@ function spend(k) {
 }
 
 // money that moves in or out of the cash saving: stock top-ups, gold purchases, sales that come back, and other spending
-function cashPanel(k) {
+function cashPanel(k      ) {
   const c = k.c, all = S.wealth.transfers;
   const rows = all.map((t, i) => ({t, i})).filter(r => cycleOfDate(r.t.date) === c).sort((a, b) => b.t.date.localeCompare(a.t.date) || b.i - a.i);
-  const sum = f => rows.filter(r => f(r.t)).reduce((a, r) => a + r.t.amount, 0);
+  const sum = (f                          ) => rows.filter(r => f(r.t)).reduce((a, r) => a + r.t.amount, 0);
   const invested = sum(t => !t.back && t.type !== 'expense'), other = sum(t => !t.back && t.type === 'expense'), returned = sum(t => t.back && t.type !== 'income'), income = sum(t => t.type === 'income');
-  const catOf = t => t.type === 'expense' ? (t.cat || 'Other') : t.type === 'income' ? 'Other income' : 'Investment';
-  const stat = (label, val, cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+  const catOf = (t          ) => t.type === 'expense' ? (t.cat || 'Other') : t.type === 'income' ? 'Other income' : 'Investment';
+  const stat = (label        , val        , cls = '', sub = '') => `<div class="stat"><div class="s">${label}</div><b class="${cls}">${val}</b>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
   return `<div class="card">
     <div class="grid g4" style="margin-bottom:14px;gap:14px">
       ${mini('jago', logo('jago'), 'Cash saving', rp(k.total))}
@@ -1138,8 +1138,8 @@ function cashPanel(k) {
   </div>`;
 }
 
-async function addCash(ev) {
-  ev.preventDefault(); const g = n => document.querySelector(`[form=cadd][name=${n}]`);
+async function addCash(ev             ) {
+  ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=cadd][name=${n}]`) ;
   const amt = num(g('amt').value); if (!amt) return;
   const date = g('date').value, cat = g('cat').value, note = g('note').value.trim();   // read before the dialog opens: the page may redraw underneath it
   if (amt > K().total && !(await ask({title: 'More than your cash saving', text: 'This is more than your current cash saving. Continue anyway?', ok: 'Continue'}))) return;
@@ -1147,28 +1147,28 @@ async function addCash(ev) {
   else S.wealth.transfers.push({id: uid(), date, type: 'expense', cat, amount: amt, note});
   commit();
 }
-function saveCash(ev) {
-  ev.preventDefault(); const g = n => document.querySelector(`[form=cef][name=${n}]`);
-  const t = S.wealth.transfers.find(x => x.id === editing.id), amt = num(g('amt').value); if (!t || !amt) return;
+function saveCash(ev             ) {
+  ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=cef][name=${n}]`) ;
+  const t = S.wealth.transfers.find(x => x.id === editing .id), amt = num(g('amt').value); if (!t || !amt) return;
   const cat = g('cat') ? g('cat').value : 'Investment';
   if (t.type === 'stockbit') S.wealth.stocks.cash += amt - t.amount;
   else if (cat === 'Investment') { t.type = 'stockbit'; S.wealth.stocks.cash += amt; }
   Object.assign(t, {date: g('date').value, note: g('note').value.trim(), amount: amt, cat});
   editing = null; commit();
 }
-const sel = new Set();
-const chk = (scope, i) => `<input type="checkbox" class="chk" ${sel.has(scope + ':' + i) ? 'checked' : ''} onchange="toggleSel('${scope}',${i})">`;
-const selCount = scope => [...sel].filter(k => k.startsWith(scope + ':')).length;
-function selBar(scope, total) {
+const sel = new Set        ();
+const chk = (scope        , i        ) => `<input type="checkbox" class="chk" ${sel.has(scope + ':' + i) ? 'checked' : ''} onchange="toggleSel('${scope}',${i})">`;
+const selCount = (scope        ) => [...sel].filter(k => k.startsWith(scope + ':')).length;
+function selBar(scope        , total        ) {
   if (!total) return '';
   const n = selCount(scope);
   return `<div class="selbar" data-scope="${scope}"><label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" class="chk" ${n === total ? 'checked' : ''} onchange="toggleAll('${scope}',this.checked)"> Select all</label>
     <span class="s">${n} selected</span><button class="danger" ${n ? '' : 'disabled'} onclick="delSelected('${scope}')">${icon('trash', 'regular', 18)}<span>Delete selected${n ? ` (${n})` : ''}</span></button>${n ? `<button class="ib edit" data-tip="Clear selection" aria-label="Clear selection" onclick="clearSel('${scope}')">${icon('eraser', 'regular', 18)}</button>` : ''}</div>`;
 }
 // Ticking boxes only changes the boxes and the "n selected" bar, so those are updated in place instead of redrawing the whole page
-function syncSel(scope) {
-  document.querySelectorAll(`input.chk[onchange^="toggleSel('${scope}',"]`).forEach(cb => { const i = Number((cb.getAttribute('onchange').match(/,(\d+)\)/) || [])[1]); cb.checked = sel.has(scope + ':' + i); });
-  if (scope === 'daily') document.querySelectorAll('.day[data-day]').forEach(el => { const cb = el.querySelector('.dayhead input.chk'), d = el.dataset.day;
+function syncSel(scope        ) {
+  document.querySelectorAll                  (`input.chk[onchange^="toggleSel('${scope}',"]`).forEach(cb => { const i = Number((cb.getAttribute('onchange') .match(/,(\d+)\)/) || [])[1]); cb.checked = sel.has(scope + ':' + i); });
+  if (scope === 'daily') document.querySelectorAll             ('.day[data-day]').forEach(el => { const cb = el.querySelector                  ('.dayhead input.chk'), d = el.dataset.day;
     if (cb) cb.checked = E('daily').spends.every((x, i) => x.date !== d || sel.has('daily:' + i)); });
   const bar = document.querySelector(`.selbar[data-scope="${scope}"]`);
   if (!bar) { render(); return; }
@@ -1176,30 +1176,30 @@ function syncSel(scope) {
   if (t.content.firstElementChild) bar.replaceWith(t.content.firstElementChild); else bar.remove();
   applyHide();
 }
-function clearSel(scope) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); syncSel(scope); }
-const listOf = scope => scope === 'fixed' ? cur().fixed : E(scope).spends;
-function toggleSel(scope, i) { const k = scope + ':' + i; sel.has(k) ? sel.delete(k) : sel.add(k); syncSel(scope); }
-function toggleAll(scope, on) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); if (on) listOf(scope).forEach((_, i) => sel.add(scope + ':' + i)); syncSel(scope); }
-function toggleDaySel(d) { const idx = E('daily').spends.map((x, i) => x.date === d ? i : -1).filter(i => i >= 0), all = idx.every(i => sel.has('daily:' + i));
+function clearSel(scope        ) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); syncSel(scope); }
+const listOf = (scope        )                        => scope === 'fixed' ? cur().fixed : E(scope          ).spends;
+function toggleSel(scope        , i        ) { const k = scope + ':' + i; sel.has(k) ? sel.delete(k) : sel.add(k); syncSel(scope); }
+function toggleAll(scope        , on         ) { [...sel].forEach(k => k.startsWith(scope + ':') && sel.delete(k)); if (on) listOf(scope).forEach((_, i) => sel.add(scope + ':' + i)); syncSel(scope); }
+function toggleDaySel(d        ) { const idx = E('daily').spends.map((x, i) => x.date === d ? i : -1).filter(i => i >= 0), all = idx.every(i => sel.has('daily:' + i));
   idx.forEach(i => all ? sel.delete('daily:' + i) : sel.add('daily:' + i)); syncSel('daily'); }
-async function delSelected(scope) {
+async function delSelected(scope        ) {
   const idx = [...sel].filter(k => k.startsWith(scope + ':')).map(k => Number(k.split(':')[1])).sort((a, b) => b - a);
   if (!idx.length || !(await ask({title: `Delete ${idx.length} ${idx.length === 1 ? 'item' : 'items'}?`, text: 'This cannot be undone.', ok: 'Delete', danger: true}))) return;
   idx.forEach(i => listOf(scope).splice(i, 1)); commit();
 }
 let addDate = today(), openDays = new Set([today()]);
 const dayName = fmtDate;
-const diffText = (spentV, capV) => spentV <= capV ? `${inflow(capV - spentV)} under` : `${outflow(spentV - capV)} over`;
+const diffText = (spentV        , capV        ) => spentV <= capV ? `${inflow(capV - spentV)} under` : `${outflow(spentV - capV)} over`;
 
 // days of the cycle that have really passed: payday up to and including today (an older cycle ends the day before the next
 // payday), so a day without any spending still counts; entries dated outside that range stretch it, as in the charts
-function daysPassed(c, e) {
+function daysPassed(c       , e     ) {
   const nxt = S.cycles[S.cycles.indexOf(c) + 1], last = nxt ? shiftDay(nxt.payday, -1) : today();
   let start = c.payday, end = last < today() ? last : today();
   e.spends.forEach(x => { if (x.date < start) start = x.date; if (x.date > end) end = x.date; });
-  return {start, n: end < start ? 0 : Math.round((new Date(end + 'T00:00') - new Date(start + 'T00:00')) / 864e5) + 1};
+  return {start, n: end < start ? 0 : Math.round((new Date(end + 'T00:00')        - (new Date(start + 'T00:00')       )) / 864e5) + 1};
 }
-function dailyStats(e) {
+function dailyStats(e     ) {
   const cap = e.cap || 60000, {start, n: days} = daysPassed(cur(), e), sofar = cap * days, sp = spent(e), ok = sp <= sofar;
   return `<div class="grid g4" style="margin-bottom:18px;gap:14px">
     ${mini('plain', miniTile('calday', 'cyan'), 'Daily cap', `<input class="money big" inputmode="numeric" autocomplete="off" value="${fm(cap)}" onchange="setCap(this.value)">`, 'Per day', true)}
@@ -1210,14 +1210,14 @@ function dailyStats(e) {
 }
 
 const WARN_AT = 0.9;   // a day turns yellow from this share of the daily cap (red only when over the cap)
-function dayList(e) {
-  const cap = e.cap || 60000, by = {};
+function dayList(e     ) {
+  const cap = e.cap || 60000, by                           = {};
   e.spends.forEach((x, i) => (by[x.date] = by[x.date] || []).push({x, i}));
   const days = Object.keys(by).sort().reverse();
   if (!days.length) return '<div class="s" style="text-align:center;padding:24px">No expenses yet. Add your first meal above. Entries are grouped by day automatically.</div>';
   return `<div class="daylist">${selBar('daily', e.spends.length)}<div class="s" style="margin:6px 0 10px">Grouped by day. Yellow starts at ${WARN_AT * 100}% of the ${rp(cap)} cap, and red only when a day goes over it.</div>` + days.map(d => dayBlock(d, by[d], cap)).join('') + '</div>';
 }
-function dayBlock(d, list, cap) {
+function dayBlock(d        , list          , cap        ) {
     const tot = list.reduce((a, r) => a + r.x.amt, 0), lvl = tot > cap ? 'bad' : tot >= cap * WARN_AT ? 'warn' : 'good', open = openDays.has(d), pc = Math.min(100, tot / cap * 100);
     return `<div class="day ${lvl}" data-day="${d}">
       <div class="dayhead" onclick="toggleDay('${d}')">
@@ -1238,28 +1238,28 @@ function dayBlock(d, list, cap) {
         <button class="link" style="margin:8px 0 4px" onclick="addToDay('${d}')">+ Add another entry to this day</button></div>` : ''}
     </div>`;
 }
-function toggleDay(d) {
+function toggleDay(d        ) {
   const opening = !openDays.has(d); opening ? openDays.add(d) : openDays.delete(d); justOpened = opening ? d : null;
   const el = document.querySelector(`.day[data-day="${d}"]`), e = E('daily'), list = e.spends.map((x, i) => ({x, i})).filter(r => r.x.date === d);
   if (el && list.length) {   // redraw only this day, then give its new rows the same finishing touches a full redraw would
-    const t = document.createElement('template'); t.innerHTML = dayBlock(d, list, e.cap || 60000).trim(); el.replaceWith(t.content.firstElementChild);
+    const t = document.createElement('template'); t.innerHTML = dayBlock(d, list, e.cap || 60000).trim(); el.replaceWith(t.content.firstElementChild );
     enhanceDates(); enhanceSelects(); wrapTables(); equalChips(); applyHide();
   } else render();
   justOpened = null;
 }
-function addToDay(d) { addDate = d; render(); const el = document.querySelector('[form=addf][name=amt]'); el.focus(); el.scrollIntoView({block: 'center', behavior: 'smooth'}); }
-function setCap(v) { E('daily').cap = num(v) || 60000; commit(); }
-function setSpendTab(k) { spendTab = k; editing = null; sel.clear(); render(); }
-function goSpend(k) { spendTab = k; tab = 'spend'; editing = null; render(); scrollTo(0, 0); }
+function addToDay(d        ) { addDate = d; render(); const el = document.querySelector                  ('[form=addf][name=amt]') ; el.focus(); el.scrollIntoView({block: 'center', behavior: 'smooth'}); }
+function setCap(v        ) { E('daily').cap = num(v) || 60000; commit(); }
+function setSpendTab(k          ) { spendTab = k; editing = null; sel.clear(); render(); }
+function goSpend(k        ) { spendTab = k; tab = 'spend'; editing = null; render(); scrollTo(0, 0); }
 
-function envCardInner(c, key) { return envCard(c, key).replace(/^<div class="card">/, '<div>').replace(/<\/div>\s*$/, '</div>'); }
+function envCardInner(c       , key        ) { return envCard(c, key).replace(/^<div class="card">/, '<div>').replace(/<\/div>\s*$/, '</div>'); }
 
-function newPreviewHtml(salary, dailyAmt, dateAmt, pctV) {
+function newPreviewHtml(salary        , dailyAmt        , dateAmt        , pctV        ) {
   const all = calcAll(), lk = all[all.length - 1], last = lk.c; if (pctV == null || isNaN(pctV)) pctV = last.savePct;
   if (!salary) return '<div class="s">Enter the salary to preview how it will be distributed.</div>';
   const save = Math.round(salary * pctV / 100), fixed = lk.fixedTotal, free = salary - save - fixed - dailyAmt - dateAmt;
-  const carry = key => Math.max(0, left(last.env[key]));
-  const row = (label, val, cls = '', sub = '') => `<div class="kv" style="padding:6px 0"><span>${label}${sub ? `<div class="s">${sub}</div>` : ''}</span><b class="${cls}">${val}</b></div>`;
+  const carry = (key        ) => Math.max(0, left(last.env[key]));
+  const row = (label        , val        , cls = '', sub = '') => `<div class="kv" style="padding:6px 0"><span>${label}${sub ? `<div class="s">${sub}</div>` : ''}</span><b class="${cls}">${val}</b></div>`;
   return `<div class="t" style="font-size:15px;margin:4px 0 6px">Automatic distribution</div>
     ${row('Salary (BCA)', rp(salary))}
     ${row(`${pc2(pctV)} to cash saving`, '−' + rp(save), 'neg', `Cash saving: ${rp(lk.total)} → ${rp(lk.total + save)}`)}
@@ -1268,20 +1268,20 @@ function newPreviewHtml(salary, dailyAmt, dateAmt, pctV) {
     ${row('Date budget (Bank Jago)', rp(dateAmt), '', carry('date') ? `+ ${rp(carry('date'))} carried over = ${rp(dateAmt + carry('date'))}` : '')}
     ${row('Free to use (Bank Jago)', rp(free), free < 0 ? 'neg' : 'pos', carry('free') ? `+ ${rp(carry('free'))} carried over = ${rp(free + carry('free'))}` : (free < 0 ? 'Over-allocated. Lower a budget or a fixed expense.' : ''))}`;
 }
-function previewNew(f) {
+function previewNew(f                 ) {
   const sal = num(f.salary.value), d = num(f.dailyAmt.value), dt = num(f.dateAmt.value), pv = Number(f.pct.value);
-  document.getElementById('newprev').innerHTML = newPreviewHtml(sal, d, dt, pv);
+  document.getElementById('newprev') .innerHTML = newPreviewHtml(sal, d, dt, pv);
   const lk = calcAll().slice(-1)[0];
   f.free.value = sal ? fm(sal - Math.round(sal * pv / 100) - lk.fixedTotal - d - dt) : '';
 }
 
-function cycles(k) {
+function cycles(k      ) {
   const all = calcAll(), c = k.c, last = S.cycles[S.cycles.length - 1];
   const d = new Date(last.payday + 'T00:00'); d.setMonth(d.getMonth() + 1);
   const next = new Date(d.getFullYear(), d.getMonth(), 25).toLocaleDateString('sv-SE');
-  const inp = (label, name, val, extra = '') => `<label class="s">${label}<input name="${name}" class="money" inputmode="numeric" autocomplete="off" value="${val}" required ${extra} style="width:100%;display:block;margin-top:4px"></label>`;
-  const pctIn = (val) => `<label class="s">Cash saving %<input name="pct" type="number" step="0.01" min="0" max="100" value="${val}" required style="width:100%;display:block;margin-top:4px"></label>`;
-  const freeIn = (val, id = '') => `<label class="s">Free to use (automatic)<input name="free" value="${val}" disabled placeholder="Calculated from salary" style="width:100%;display:block;margin-top:4px;font-weight:900"></label>`;
+  const inp = (label        , name        , val        , extra = '') => `<label class="s">${label}<input name="${name}" class="money" inputmode="numeric" autocomplete="off" value="${val}" required ${extra} style="width:100%;display:block;margin-top:4px"></label>`;
+  const pctIn = (val        ) => `<label class="s">Cash saving %<input name="pct" type="number" step="0.01" min="0" max="100" value="${val}" required style="width:100%;display:block;margin-top:4px"></label>`;
+  const freeIn = (val        , id = '') => `<label class="s">Free to use (automatic)<input name="free" value="${val}" disabled placeholder="Calculated from salary" style="width:100%;display:block;margin-top:4px;font-weight:900"></label>`;
   return `
   <div class="grid g2" style="align-items:stretch">
     <div class="card cyc"><div class="t" style="font-size:18px;font-weight:900;margin-bottom:6px">Start a new cycle</div>
@@ -1317,7 +1317,7 @@ function cycles(k) {
           ${freeIn(fm(k.free))}
         </div>
         <div class="stat"><div class="t" style="font-size:15px;margin:4px 0 6px">Carried over from the previous cycle</div>
-          ${['daily', 'date', 'free'].map(key => `<div class="kv" style="padding:6px 0"><span>${E(key).name}</span><b>${rp(c.env[key].carry || 0)}</b></div>`).join('')}</div>
+          ${(['daily', 'date', 'free']         ).map(key => `<div class="kv" style="padding:6px 0"><span>${E(key).name}</span><b>${rp(c.env[key].carry || 0)}</b></div>`).join('')}</div>
         <button class="cta" style="margin-top:auto">Save changes</button>
       </form>
     </div>`}
@@ -1333,32 +1333,32 @@ function cycles(k) {
 
 // ---------- actions ----------
 const WALLET = {gopay: 'GoPay', bca: 'BCA', jago: 'Bank Jago'};
-const E = key => cur().env[key];
-function addSpend(ev) { ev.preventDefault(); const f = ev.target.id === 'addf' ? ev.target : document.getElementById('addf'); const g = n => document.querySelector(`[form=addf][name=${n}]`);
+const E = (key        ) => cur().env[key];
+function addSpend(ev             ) { ev.preventDefault(); const f = (ev.target           ).id === 'addf' ? ev.target : document.getElementById('addf'); const g = (n        ) => document.querySelector                  (`[form=addf][name=${n}]`) ;
   const amt = num(g('amt').value); if (!amt) return;
   addDate = g('date').value; openDays.add(addDate);
-  E(spendTab).spends.push({date: g('date').value, cat: g('cat').value, note: g('note').value.trim(), amt}); commit(); }
-function saveSpend(ev) { ev.preventDefault(); const g = n => document.querySelector(`[form=ef][name=${n}]`);
-  Object.assign(E(editing.key).spends[editing.i], {date: g('date').value, cat: g('cat').value, note: g('note').value.trim(), amt: num(g('amt').value)}); editing = null; commit(); }
-async function delSpend(key, i) { if (await ask({title: 'Delete this expense?', text: 'This cannot be undone.', ok: 'Delete', danger: true})) { E(key).spends.splice(i, 1); commit(); } }
-function moveLeft(key) { const e = E(key), l = left(e); if (l > 0) { e.moved += l; commit(); } }
-function undoMove(key) { E(key).moved = 0; commit(); }
-function editFixed(i, v) { cur().fixed[i].amount = num(v); commit(); }
-function editFixedField(i, f, v) { cur().fixed[i][f] = v.trim(); commit(); }
-function delFixed(i) { cur().fixed.splice(i, 1); commit(); }
-function addFixed(ev) { ev.preventDefault(); const g = n => document.querySelector(`[form=fadd][name=${n}]`);
+  E(spendTab          ).spends.push({date: g('date').value, cat: g('cat').value, note: g('note').value.trim(), amt}); commit(); }
+function saveSpend(ev             ) { ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=ef][name=${n}]`) ;
+  Object.assign(E(editing .key          ).spends[editing .i ], {date: g('date').value, cat: g('cat').value, note: g('note').value.trim(), amt: num(g('amt').value)}); editing = null; commit(); }
+async function delSpend(key        , i        ) { if (await ask({title: 'Delete this expense?', text: 'This cannot be undone.', ok: 'Delete', danger: true})) { E(key).spends.splice(i, 1); commit(); } }
+function moveLeft(key        ) { const e = E(key), l = left(e); if (l > 0) { e.moved += l; commit(); } }
+function undoMove(key        ) { E(key).moved = 0; commit(); }
+function editFixed(i        , v        ) { cur().fixed[i].amount = num(v); commit(); }
+function editFixedField(i        , f                , v        ) { cur().fixed[i][f] = v.trim(); commit(); }
+function delFixed(i        ) { cur().fixed.splice(i, 1); commit(); }
+function addFixed(ev             ) { ev.preventDefault(); const g = (n        ) => document.querySelector                  (`[form=fadd][name=${n}]`) ;
   const amt = num(g('amt').value); if (!amt) return; cur().fixed.push({cat: g('cat').value, name: g('note').value.trim(), amount: amt}); commit(); }
-function selectCycle(id) { S.activeId = id; tab = 'dash'; commit(); }
-async function newCycle(ev) {
-  ev.preventDefault(); const f = ev.target, last = S.cycles[S.cycles.length - 1], payday = f.payday.value;
+function selectCycle(id        ) { S.activeId = id; tab = 'dash'; commit(); }
+async function newCycle(ev             ) {
+  ev.preventDefault(); const f = ev.target                   , last = S.cycles[S.cycles.length - 1], payday = f.payday.value;
   const label = monthLabel(payday);
   if (S.cycles.some(x => x.label === label) && !(await ask({title: `A ${label} cycle already exists`, text: 'Add another one?', ok: 'Add another'}))) return;
-  const c = {id: 'c' + Date.now(), label, payday, salary: num(f.salary.value), savePct: last.savePct,
+  const c        = {id: 'c' + Date.now(), label, payday, salary: num(f.salary.value), savePct: last.savePct,
     fixed: last.fixed.map(x => ({...x})), env: newEnv(num(f.dailyAmt.value), num(f.dateAmt.value))};
   c.env.daily.cap = num(f.dailyCap.value) || 60000; c.savePct = Number(f.pct.value);
   S.cycles.push(c); S.activeId = c.id; tab = 'dash'; commit();
 }
-function editCycle(ev) { ev.preventDefault(); const f = ev.target, c = cur();
+function editCycle(ev             ) { ev.preventDefault(); const f = ev.target                   , c = cur();
   c.payday = f.payday.value; c.salary = num(f.salary.value); c.label = monthLabel(c.payday);
   if (untracked(c)) { commit(); return; }
   c.savePct = Number(f.pct.value);
@@ -1366,9 +1366,9 @@ function editCycle(ev) { ev.preventDefault(); const f = ev.target, c = cur();
 async function resetAll() { if (await ask({title: 'Reset all data?', text: 'Everything goes back to the empty starting numbers.', ok: 'Reset', danger: true, icon: 'warning'})) { S = structuredClone(DEFAULT); commit(); } }
 
 document.addEventListener('input', ev => {
-  const el = ev.target; if (!el.classList || !el.classList.contains('money')) return;
+  const el = ev.target                    ; if (!el.classList || !el.classList.contains('money')) return;
   const dec = Number(el.dataset.dec) || 0, sig = dec ? /[\d.]/ : /\d/;   // data-dec="2": also keep up to 2 decimals (the Invested boxes); "4" for the buy price
-  const before = [...el.value.slice(0, el.selectionStart)].filter(c => sig.test(c)).length;
+  const before = [...el.value.slice(0, el.selectionStart )].filter(c => sig.test(c)).length;
   let raw = [...el.value].filter(c => sig.test(c)).join('');
   if (dec) { const [a, ...rest] = raw.split('.'); raw = rest.length ? a + '.' + rest.join('').slice(0, dec) : a; }
   const [a, b] = raw.split('.');
@@ -1378,10 +1378,10 @@ document.addEventListener('input', ev => {
 });
 // Re-render only when the WIDTH changes (rotation, window resize). On phones the on-screen keyboard and the collapsing address bar
 // change only the height, and a re-render then would rebuild the page under the field the user is typing in.
-let rz, rzW = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== rzW) { rzW = innerWidth; S && render(); } }, 150); });
-const NAV_ICON = {dash: 'moneyhand', wealth: 'diamond', spend: 'receipt', cycles: 'calclock'};   // shown only in the phone / tablet bottom bar
-document.querySelectorAll('.nav').forEach(b => { b.insertAdjacentHTML('afterbegin', `<span class="navic">${icon(NAV_ICON[b.dataset.t], 'filled', 22)}</span>`); b.onclick = () => { tab = b.dataset.t; render(); scrollTo(0, 0); }; });
-document.querySelectorAll('.side-foot').forEach(f => f.addEventListener('submit', async e => {
+let rz                    , rzW = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== rzW) { rzW = innerWidth; S && render(); } }, 150); });
+const NAV_ICON                         = {dash: 'moneyhand', wealth: 'diamond', spend: 'receipt', cycles: 'calclock'};   // shown only in the phone / tablet bottom bar
+document.querySelectorAll             ('.nav').forEach(b => { b.insertAdjacentHTML('afterbegin', `<span class="navic">${icon(NAV_ICON[b.dataset.t ], 'filled', 22)}</span>`); b.onclick = () => { tab = b.dataset.t       ; render(); scrollTo(0, 0); }; });
+document.querySelectorAll                 ('.side-foot').forEach(f => f.addEventListener('submit', async e => {
   e.preventDefault();
   const yes = await ask(GUEST ? {title: 'Exit the demo?', text: 'The random demo data will be gone.', ok: 'Exit demo', danger: true, icon: 'signout'}
                               : {title: 'Log out?', text: 'You will need to sign in again.', ok: 'Log out', danger: true, icon: 'signout'});
@@ -1407,7 +1407,7 @@ let viewTick = 0;   // save the position a moment after scrolling stops, not on 
 addEventListener('scroll', () => { clearTimeout(viewTick); viewTick = setTimeout(viewSave, 250); }, {passive: true});
 addEventListener('pagehide', viewSave);
 document.querySelectorAll('.logout').forEach(b => b.insertAdjacentHTML('afterbegin', `<span class="logic">${icon('signout', 'regular', 20)}</span>`));
-$('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };
+$('#cycleSel').onchange = e => { S.activeId = (e.target                     ).value; commit(); };
 
 (async () => {
   const catData = await (await fetch('/static/categories.json')).json(); CATS = catData.cats; CAT_ICON = catData.icons;
@@ -1427,7 +1427,7 @@ $('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };
   S.cycles.forEach(c => c.fixed.forEach(x => { if (!x.cat) x.cat = 'Other'; delete x.icon; }));
   S.cycles.forEach(c => { if (!c.env.daily.cap) c.env.daily.cap = 60000; });
   // the Date category was renamed Spouse (12 Dec 2026); the Date budget keeps its name
-  const reCat = x => { if (x.cat === 'Date') x.cat = 'Spouse'; };
+  const reCat = (x                  ) => { if (x.cat === 'Date') x.cat = 'Spouse'; };
   S.cycles.forEach(c => { c.fixed.forEach(reCat); Object.values(c.env).forEach(e => e.spends.forEach(reCat)); });
   S.wealth.transfers.forEach(reCat);
   S.cycles.forEach(c => { c.env.daily.icon = 'calday'; c.env.date.icon = 'heart'; c.env.free.icon = 'balloon'; });
@@ -1452,8 +1452,8 @@ $('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };
 // ---------- custom tooltip (native title tooltips do not show reliably in every browser) ----------
 (() => {
   const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
-  let timer = null, current = null;
-  const place = ev => {
+  let timer      = null, current                     = null;
+  const place = (ev            ) => {
     tip.style.left = '0px'; tip.style.top = '0px';   // measure it at its natural width: a fixed box next to the right edge would otherwise wrap its text
     const w = tip.offsetWidth, h = tip.offsetHeight;
     let x = ev.clientX + 14, y = ev.clientY + 18;
@@ -1462,9 +1462,9 @@ $('#cycleSel').onchange = e => { S.activeId = e.target.value; commit(); };
     tip.style.left = Math.max(8, x) + 'px'; tip.style.top = Math.max(8, y) + 'px';
   };
   document.addEventListener('mouseover', ev => {
-    const el = ev.target.closest && ev.target.closest('[data-tip]'); if (el === current) return;
+    const el = (ev.target           ).closest && (ev.target           ).closest             ('[data-tip]'); if (el === current) return;
     current = el; clearTimeout(timer); tip.classList.remove('show');
-    if (el) timer = setTimeout(() => { tip.textContent = el.dataset.tip; place(ev); tip.classList.add('show'); }, 120);
+    if (el) timer = setTimeout(() => { tip.textContent = el.dataset.tip ; place(ev); tip.classList.add('show'); }, 120);
   });
   document.addEventListener('mousemove', ev => { if (current && tip.classList.contains('show')) place(ev); });
   document.addEventListener('mouseleave', () => { current = null; clearTimeout(timer); tip.classList.remove('show'); });

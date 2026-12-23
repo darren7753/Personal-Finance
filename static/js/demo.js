@@ -1,22 +1,22 @@
-// Guest demo mode. Everything here runs in the visitor's browser: random data is generated on every page load,
+/* Made from ui/demo.ts by "npm run build". Change that file, not this one. */ // Guest demo mode. Everything here runs in the visitor's browser: random data is generated on every page load,
 // stock and gold prices are simulated, and nothing is read from or written to the database.
 const GUEST = document.body.dataset.guest === '1';
 
 const { demoState, demoQuotes } = (() => {
-  const R = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;          // random whole number from a to b
-  const roundTo = (n, step) => Math.round(n / step) * step;
-  const pick = list => list[R(0, list.length - 1)];
-  const shuffle = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
-  const ymd = d => d.toLocaleDateString('sv-SE');
-  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const sum = list => list.reduce((a, x) => a + x, 0);
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const R = (a        , b        ) => Math.floor(Math.random() * (b - a + 1)) + a;          // random whole number from a to b
+  const roundTo = (n        , step        ) => Math.round(n / step) * step;
+  const pick =    (list     )    => list[R(0, list.length - 1)];
+  const shuffle =    (list     )      => list.map((v)              => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+  const ymd = (d      ) => d.toLocaleDateString('sv-SE');
+  const addDays = (d      , n        ) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const sum = (list          ) => list.reduce((a, x) => a + x, 0);
+  const clamp = (v        , lo        , hi        ) => Math.min(hi, Math.max(lo, v));
 
   // ---------- simulated prices ----------
-  const BASE = {BBCA: 9400, BBRI: 4200, TLKM: 3300, ASII: 4800, UNVR: 2100, ICBP: 10500, 'GC=F': 3600, 'USDIDR=X': 16500};
-  const base = {}, drift = {}, prevDrift = {};
-  const tick = p => (p < 200 ? 1 : p < 500 ? 2 : p < 2000 ? 5 : p < 5000 ? 10 : 25);
-  function quote(symbol) {
+  const BASE                         = {BBCA: 9400, BBRI: 4200, TLKM: 3300, ASII: 4800, UNVR: 2100, ICBP: 10500, 'GC=F': 3600, 'USDIDR=X': 16500};
+  const base                         = {}, drift                         = {}, prevDrift                         = {};
+  const tick = (p        ) => (p < 200 ? 1 : p < 500 ? 2 : p < 2000 ? 5 : p < 5000 ? 10 : 25);
+  function quote(symbol        ) {
     const key = symbol.replace(/\.JK$/, '');
     if (!base[key]) {                                    // unknown ticker typed by the visitor: invent a stable price
       base[key] = BASE[key] || R(500, 8000);
@@ -24,29 +24,29 @@ const { demoState, demoQuotes } = (() => {
       prevDrift[key] = (Math.random() - 0.5) * 0.03;
     }
     drift[key] = clamp(drift[key] + (Math.random() - 0.5) * 0.004, -0.03, 0.03);   // small random walk on every refresh
-    const fx = v => key === 'GC=F' ? Math.round(v * 10) / 10 : key === 'USDIDR=X' ? Math.round(v) : roundTo(v, tick(v));
+    const fx = (v        ) => key === 'GC=F' ? Math.round(v * 10) / 10 : key === 'USDIDR=X' ? Math.round(v) : roundTo(v, tick(v));
     return {price: fx(base[key] * (1 + drift[key])), prev: fx(base[key] * (1 + prevDrift[key])), ts: Date.now() / 1000, stale: false};
   }
-  function demoQuotes(symbols) {
-    const out = {};
+  function demoQuotes(symbols          ) {
+    const out         = {};
     symbols.forEach(s => { out[s] = quote(s); });
     return out;
   }
 
   // ---------- random starting data ----------
-  const POOL = [
+  const POOL                                     = [
     ['Subscriptions', 'Streaming subscription', 55000, 190000], ['Subscriptions', 'Cloud storage', 15000, 35000],
     ['Bills & utilities', 'Internet', 280000, 450000], ['Bills & utilities', 'Electricity token', 150000, 350000],
     ['Bills & utilities', 'Mobile credit', 50000, 150000], ['Installments', 'Laptop installment', 700000, 1800000],
     ['Health', 'Gym membership', 150000, 400000],
   ];
-  const DAILY = [
+  const DAILY                       = [
     ['Food & drink', ['Lunch', 'Dinner', 'Breakfast', 'Coffee', 'Snacks']], ['Food & drink', ['Lunch', 'Dinner', 'Coffee']],
     ['Food & drink', ['Lunch', 'Dinner', 'Snacks']], ['Transport', ['Ride', 'Fuel', 'Train ticket']],
     ['Groceries', ['Groceries', 'Supermarket']], ['Entertainment', ['Movie', 'Games']], ['Shopping', ['Online order', 'Toiletries']],
   ];
 
-  function demoState() {
+  function demoState()        {
     const now = new Date(), payday = addDays(now, -R(10, 22));
     const salary = roundTo(R(9000000, 24000000), 50000), savePct = 20;
     const afterSave = salary - Math.round(salary * savePct / 100);
@@ -77,7 +77,7 @@ const { demoState, demoQuotes } = (() => {
         env.daily.spends.push({date: ymd(d), cat, note: pick(notes), amt});
       }
     }
-    const dayInCycle = () => ymd(addDays(payday, R(0, Math.round((now - payday) / 864e5))));
+    const dayInCycle = () => ymd(addDays(payday, R(0, Math.round(((now       ) - (payday       )) / 864e5))));
     let spentDate = 0;
     for (let i = R(0, 2); i > 0; i--) {
       const amt = roundTo(R(100000, Math.max(110000, Math.round(date * 0.5))), 5000);
@@ -88,7 +88,7 @@ const { demoState, demoQuotes } = (() => {
     if (R(0, 1) && free > 600000) env.free.spends.push({date: dayInCycle(), cat: 'Shopping', note: 'Online shopping', amt: roundTo(R(80000, 300000), 5000)});
 
     // wealth: 3 stocks, one Stockbit top-up, one gold purchase from before tracking and one new one
-    const transfers = [];
+    const transfers             = [];
     const tickers = shuffle(['BBCA', 'BBRI', 'TLKM', 'ASII', 'UNVR', 'ICBP']).slice(0, 3);
     const holdings = tickers.map(t => {
       const price = quote(t + '.JK').price;

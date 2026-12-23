@@ -27,6 +27,9 @@ Thumbs.db
 .ruff_cache/
 .mypy_cache/
 
+# TypeScript tools (ui/)
+node_modules/
+
 # local assistant settings
 .claude/
 

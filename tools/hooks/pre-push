@@ -1,4 +1,6 @@
 #!/bin/sh
 # runs before every git push: sends new salary slips to the live database (never to GitHub). It never blocks the push.
 uv run python tools/sync_slips.py || true
+# says so when static/js/ was not rebuilt after a change in ui/ (only a warning)
+command -v node >/dev/null && node ui/build.mjs --check || true
 exit 0
