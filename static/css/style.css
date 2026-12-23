@@ -651,6 +651,13 @@ td .cchip{height:26px;box-sizing:border-box;justify-content:center;white-space:n
 .slipv{width:min(980px,100%);height:min(88vh,1100px);padding:18px 18px 18px;display:flex;flex-direction:column;text-align:left}
 .slipv-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 4px 12px}
 .slipv iframe{flex:1;width:100%;border:0;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px rgba(40,50,120,.12)}
+.slipd{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px rgba(40,50,120,.12)}
+.slipp{width:100%} .slipp canvas{display:block;width:100%;height:auto}
+.slipm{display:flex;flex-direction:column;justify-content:center;gap:12px;height:100%;padding:20px;text-align:center;font-size:15px;font-weight:800;color:var(--ink)}
+form.slipm{justify-content:flex-start;padding-top:32px}   /* near the top, so the phone keyboard does not cover it */
+.slipm input{width:100%;padding:13px 16px;border-radius:14px;border:1px solid rgba(40,50,120,.18);background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+.slipm .mdl-btns{margin-top:0} .slipe{color:var(--red)}
+.sliph{margin-top:10px;text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
 
 /* diagram: dashed = possible, full line = it really happened; purple frame = total wealth */
 .diagram svg path.dash{stroke-dasharray:9 8;stroke-linecap:butt}

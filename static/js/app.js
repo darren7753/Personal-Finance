@@ -485,17 +485,55 @@ function noTracking(c) {
 }
 const slipBtn = c => (GUEST || SLIPS.has(slipKey(c)))
   ? `<button type="button" class="slipb" data-tip="Open salary slip" aria-label="Open salary slip" onclick="openSlip('${slipKey(c)}')">${icon('pdf', 'regular', 24)}</button>` : '';   // no slip for that month = no button, the card works the same
-// the slip opens in a pop-up on this page (the browser's own PDF viewer inside an iframe), not in a new tab
+// the slip opens in a pop-up on this page, not in a new tab. Laptops use the browser's own PDF viewer inside an iframe. Phones and tablets
+// cannot ask for the slip's password in an iframe (they show a broken picture), so there PDF.js draws it (drawSlip).
 function openSlip(ym) {
   if (mdlOpen) mdlOpen(false);
+  const url = GUEST ? '/static/demo-salary-slip.pdf' : '/api/slip/' + ym, draw = matchMedia('(hover:none)').matches;
   const c = S.cycles.find(x => slipKey(x) === ym), back = document.createElement('div'); back.className = 'mdl-back';
-  back.innerHTML = `<div class="mdl slipv" role="dialog" aria-modal="true" aria-label="Salary slip"><div class="slipv-h"><div class="mdl-t">Salary slip${c ? ' · ' + esc(c.label) : ''}</div><button type="button" class="ib del" data-tip="Close" aria-label="Close">${icon('dismiss', 'regular', 20)}</button></div><iframe src="${GUEST ? '/static/demo-salary-slip.pdf' : '/api/slip/' + ym}#view=FitH" title="Salary slip"></iframe></div>`;
+  back.innerHTML = `<div class="mdl slipv" role="dialog" aria-modal="true" aria-label="Salary slip"><div class="slipv-h"><div class="mdl-t">Salary slip${c ? ' · ' + esc(c.label) : ''}</div><button type="button" class="ib del" data-tip="Close" aria-label="Close">${icon('dismiss', 'regular', 20)}</button></div>${draw ? '<div class="slipd"></div>' : `<iframe src="${url}#view=FitH" title="Salary slip"></iframe>`}</div>`;
   document.body.appendChild(back);
-  const done = () => { document.removeEventListener('keydown', key, true); mdlOpen = null; back.classList.remove('show'); setTimeout(() => back.remove(), 160); };
+  const stop = draw ? drawSlip(back.querySelector('.slipd'), url) : () => {};
+  const done = () => { stop(); document.removeEventListener('keydown', key, true); mdlOpen = null; back.classList.remove('show'); setTimeout(() => back.remove(), 160); };
   const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
   mdlOpen = done; document.addEventListener('keydown', key, true);
   back.querySelector('button').onclick = done; back.addEventListener('mousedown', e => { if (e.target === back) done(); });
   requestAnimationFrame(() => back.classList.add('show'));
+}
+// Draws the slip into `box`. The password is only used on this device, to unlock the file: it is never sent or saved. Returns a function that stops it.
+const SLIP_ZOOM = 2.2;   // a tap on the page switches between the full width and this much bigger
+function drawSlip(box, url) {
+  let task = null, closed = false;
+  const say = t => { box.innerHTML = `<div class="slipm">${t}</div>`; };
+  const askPassword = (use, wrong) => {
+    if (closed) return;
+    box.innerHTML = `<form class="slipm"><div>This slip is locked. Enter its password.</div>${wrong ? '<div class="slipe">Wrong password. Please try again.</div>' : ''}<input type="password" aria-label="Slip password" placeholder="Password" autocomplete="off" required><div class="mdl-btns"><button type="submit" class="mdl-ok cta">Open</button></div></form>`;
+    const f = box.querySelector('form'), i = f.querySelector('input'); i.focus();
+    f.onsubmit = e => { e.preventDefault(); const v = i.value; say('Opening the slip'); use(v); };
+  };
+  (async () => {
+    say('Opening the slip');
+    const [lib, r] = await Promise.all([import('/static/vendor/pdfjs/pdf.min.mjs'), fetch(url)]);
+    if (!r.ok) throw new Error('slip ' + r.status);
+    const data = new Uint8Array(await r.arrayBuffer()); if (closed) return;
+    lib.GlobalWorkerOptions.workerSrc = '/static/vendor/pdfjs/pdf.worker.min.mjs';
+    task = lib.getDocument({data}); task.onPassword = (use, why) => askPassword(use, why === lib.PasswordResponses.INCORRECT_PASSWORD);
+    const doc = await task.promise, pages = document.createElement('div'); pages.className = 'slipp';
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n), w = page.getViewport({scale: 1}).width;
+      const viewport = page.getViewport({scale: box.clientWidth * SLIP_ZOOM * Math.min(devicePixelRatio || 1, 2) / w});   // sharp when zoomed in too
+      const canvas = document.createElement('canvas'); canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({canvas, viewport}).promise; pages.appendChild(canvas);
+    }
+    if (closed) return;
+    pages.onclick = e => {   // zoom in on the spot that was tapped
+      const b = pages.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height, v = box.getBoundingClientRect();
+      const big = pages.classList.toggle('big'); pages.style.width = big ? SLIP_ZOOM * 100 + '%' : '';
+      box.scrollLeft = x * pages.offsetWidth - (e.clientX - v.left); box.scrollTop = y * pages.offsetHeight - (e.clientY - v.top);
+    };
+    box.replaceChildren(pages); box.insertAdjacentHTML('afterend', '<div class="sliph">Tap the page to zoom in or out</div>');
+  })().catch(e => { if (!closed) { console.error(e); say('The slip could not be opened. Please try again.'); } });
+  return () => { closed = true; if (task) task.destroy(); };
 }
 function dash(k) {
   const c = k.c, S = c.salary, env = c.env;

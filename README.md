@@ -517,6 +517,7 @@ The code is released under the [MIT License](LICENSE). The license covers my cod
 - Charts use [Chart.js](https://www.chartjs.org/) (MIT license), included in `static/vendor/`.
 - Bank and wallet logos for BCA, Jago and GoPay come from [hafidznoor/idn-finlogos](https://github.com/hafidznoor/idn-finlogos) (CC BY-NC 4.0, personal use). The Stockbit and Treasury logos belong to their owners. All brand names and logos are trademarks of their respective companies, and I am not affiliated with any of them.
 - The diagram picture uses [html-to-image](https://github.com/bubkoo/html-to-image) (MIT license), included in `static/vendor/`.
+- Salary slips on phones are drawn with [PDF.js](https://github.com/mozilla/pdf.js) by Mozilla (Apache 2.0 license), included in `static/vendor/`.
 - Font: [Nunito](https://fonts.google.com/specimen/Nunito) from Google Fonts.
 
 This is a personal project and not financial advice. Prices from Yahoo Finance and Treasury come from unofficial sources, and stock prices are delayed.
